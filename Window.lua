@@ -1,0 +1,298 @@
+local ADDON, ns = ...
+local L = ns.L
+
+-- Wanderer's guild window (/wguild, the game's guild key, Wanderer's menu): the guild's name, how many are online,
+-- your rank, what changed since your last visit; the message of the day under it (a web address in it: a click copies
+-- it); four pages: Members, Journal, The guild, Officers (only with a rank that does something). The game's own window
+-- stays one click away ("Game window"), and a button in it comes back here. Not in a guild: said, with the game's
+-- window to find one.
+
+local W = Wanderer
+local U = W and W.Util
+local Skin = W and W.Skin
+
+local WIDTH, HEIGHT = 980, 640
+local MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 760, 480, 1500, 1100
+local MOTD_ROOM = 28 -- the message of the day's line, between the chips and the tabs
+
+local window
+local current = "members"
+local pages = {}
+local TABS = { "members", "log", "guild", "officers" }
+
+function ns.Settings() return W and W.Settings and W.Settings("guild") or nil end
+function ns.On()
+	local settings = ns.Settings()
+	return settings and settings.enabled and true or false
+end
+local function SayOff() W.Print(L.EXT_TURNED_OFF:format(L.ADDON)) end
+
+function ns.Window() return window end
+function ns.WindowShown() return window ~= nil and window:IsShown() end
+function ns.CurrentTab() return current end
+
+local function Officer() return ns.Guild().can.officer end
+
+local function Draw()
+	if not (window and window:IsShown()) then return end
+	ns.DrawHeading()
+	local inGuild = ns.InGuild()
+	window.none:SetShown(not inGuild)
+	window.find:SetShown(not inGuild)
+	window.tabs:SetShown(inGuild)
+	window.rule:SetShown(inGuild)
+	for key, page in pairs(pages) do page:SetShown(inGuild and key == current) end
+	if not inGuild then return end
+	if current == "members" then ns.DrawMembers() else ns.DrawPage(current) end
+end
+ns.DrawWindow = Draw
+local drawSoon
+function ns.DrawSoon() if drawSoon then drawSoon() else Draw() end end
+function ns.LogChanged() ns.DrawSoon() end
+
+function ns.ShowTab(name)
+	if not pages[name] or (name == "officers" and not Officer()) then name = "members" end
+	current = name
+	if not window then return end
+	for key, page in pairs(pages) do page:SetShown(key == name) end
+	window.tabs:Select(name)
+	if pages[name].Fit then pages[name]:Fit() end
+	Draw()
+end
+
+-- The tabs as your rank wants them (Officers only with a rank that does something).
+local function Tabs()
+	local list = { { "members", L.TAB_MEMBERS }, { "log", L.TAB_LOG }, { "guild", L.TAB_GUILD } }
+	if Officer() then list[#list + 1] = { "officers", L.TAB_OFFICERS } end
+	return list
+end
+local tabsFor
+local function SetTabs()
+	local wanted = Officer() and "o" or "m"
+	if tabsFor == wanted then return end
+	tabsFor = wanted
+	window.tabs:SetList(Tabs())
+	window.tabs:Select(current)
+	if current == "officers" and wanted ~= "o" then ns.ShowTab("members") end
+end
+
+-- The heading ----------------------------------------------------------------------------------------------------------
+
+local function Chip(tip, onClick)
+	local chip = Skin.Chip(window)
+	chip:EnableMouse(true)
+	chip.padTip = true
+	Skin.Tooltip(chip, tip, "ANCHOR_BOTTOM")
+	if onClick then chip:SetScript("OnMouseUp", function() Skin.Play("click") onClick() end) end
+	return chip
+end
+
+function ns.DrawHeading()
+	if not window then return end
+	local guild = ns.Guild()
+	window.title:SetText(guild.name or L.NO_GUILD_TITLE)
+	local chips = window.chips
+	if guild.name then
+		chips.online:Set(L.CHIP_ONLINE:format(guild.online or 0, guild.total or 0), "green")
+		chips.rank:Set(guild.rank and L.CHIP_RANK:format(guild.rank) or nil, "gold")
+		local since, at = ns.Since()
+		chips.news:Set(at and since[1] and U.Plural(#since, L.CHIP_NEWS_ONE, L.CHIP_NEWS) or nil, "blue")
+		window.tabs:SetBadge("log", since[1] and #since or nil, "blue")
+	else
+		for _, chip in pairs(chips) do chip:Set(nil) end
+	end
+	local previous
+	for _, key in ipairs({ "online", "rank", "news" }) do
+		local chip = chips[key]
+		chip:ClearAllPoints()
+		if chip:IsShown() then
+			if previous then chip:SetPoint("LEFT", previous, "RIGHT", 6, 0)
+			elseif window.gameLook then chip:SetPoint("TOPLEFT", window, "TOPLEFT", window.margin, -31)
+			else chip:SetPoint("TOPLEFT", window.title, "BOTTOMLEFT", 0, -10) end
+			previous = chip
+		end
+	end
+	-- The message of the day, one line (whole under the mouse; a web address in it copied by a click).
+	local motd = guild.name and guild.motd or ""
+	window.motd:SetShown(motd ~= "")
+	window.motd.text:SetText(motd)
+	window.motd.address = ns.Address(motd)
+	SetTabs()
+end
+
+-- The window -------------------------------------------------------------------------------------------------------------
+
+local function Build(self)
+	window = self
+	local margin = self.margin
+	self.title:SetSize(420, 20)
+	self.title:SetWordWrap(false)
+	local gameLook = Skin.GameWindows and Skin.GameWindows()
+	self.gameLook = gameLook
+	-- The game's own window, on the right (the cog and the cross after it).
+	self.game = Skin.SmallButton(self, Skin.GlyphText("move", "label") .. " " .. L.GAME_WINDOW, function() ns.OpenGameSaid() end, L.GAME_WINDOW_TIP)
+	if gameLook and (self.help or self.cog) then self.game:SetPoint("RIGHT", self.help or self.cog, "LEFT", -6, 0)
+	else self.game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
+	ns.GameButton(self.game, "WandererGuildGameOpener")
+	self.chips = {
+		online = Chip(L.CHIP_ONLINE_TIP, function() ns.ShowTab("members") end),
+		rank = Chip(L.CHIP_RANK_TIP),
+		news = Chip(L.CHIP_NEWS_TIP, function() ns.ShowTab("log") end),
+	}
+	-- The message of the day.
+	local top = margin + (gameLook and 54 or 72)
+	local motd = CreateFrame("Button", nil, self)
+	motd:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -top)
+	motd:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+	motd:SetHeight(22)
+	motd.bar = motd:CreateTexture(nil, "ARTWORK")
+	motd.bar:SetPoint("TOPLEFT")
+	motd.bar:SetPoint("BOTTOMLEFT")
+	motd.bar:SetWidth(2)
+	motd.bar:SetColorTexture(Skin.RGB("gold", 0.8))
+	motd.ground = motd:CreateTexture(nil, "BACKGROUND")
+	motd.ground:SetAllPoints()
+	motd.ground:SetColorTexture(1, 1, 1, 0.03)
+	motd.label = Skin.Caps(motd, L.MOTD, "kicker")
+	motd.label:SetPoint("LEFT", motd, "LEFT", 10, 0)
+	motd.text = Skin.Text(motd, "GameTooltipText", "text")
+	motd.text:SetJustifyH("LEFT")
+	motd.text:SetWordWrap(false)
+	motd.text:SetPoint("LEFT", motd.label, "RIGHT", 10, 0)
+	motd.text:SetPoint("RIGHT", motd, "RIGHT", -8, 0)
+	motd:SetScript("OnClick", function(button)
+		if button.address then
+			Skin.Play("click")
+			ns.CopyAddress(button.address)
+		end
+	end)
+	Skin.Tooltip(motd, function(button)
+		local text = ns.Guild().motd or ""
+		if button.address then return { L.MOTD, { text, Skin.RGB("text") }, { L.MOTD_COPY, Skin.RGB("muted") } } end
+		return { L.MOTD, { text, Skin.RGB("text") } }
+	end, "ANCHOR_BOTTOM")
+	self.motd = motd
+	-- The tabs, over a thin rule.
+	local rule = Skin.Rule(self)
+	rule:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -(top + MOTD_ROOM + 34))
+	rule:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+	self.rule = rule
+	self.tabs = Skin.Tabs(self, Tabs(), function(name) ns.ShowTab(name) end)
+	self.tabs:SetPoint("BOTTOMLEFT", rule, "TOPLEFT", 0, 0)
+	for _, name in ipairs(TABS) do
+		local page = CreateFrame("Frame", nil, self)
+		page:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -12)
+		page:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -margin, margin)
+		page:Hide()
+		pages[name] = page
+	end
+	ns.BuildMembers(pages.members)
+	ns.BuildPages(pages)
+	-- Not in a guild.
+	self.none = Skin.Text(self, "GameTooltipText", "soft")
+	self.none:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -20)
+	self.none:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
+	self.none:SetJustifyH("LEFT")
+	self.none:SetText(L.NO_GUILD)
+	self.find = Skin.Button(self, L.FIND_GUILD, function() ns.OpenGameSaid() end, "main")
+	if self.find.Fit then self.find:Fit() end
+	self.find:SetPoint("TOPLEFT", self.none, "BOTTOMLEFT", 0, -14)
+	ns.GameButton(self.find, "WandererGuildGameFind")
+	self:HookScript("OnShow", function()
+		ns.Ask()
+		ns.AskGameLog()
+		ns.ShowTab(current)
+	end)
+	self:HookScript("OnHide", function()
+		ns.VisitDone()
+		ns.PutAwayOverlays()
+		Skin.CancelAsk()
+	end)
+end
+
+local function Lay()
+	for _, page in pairs(pages) do
+		if page.Fit and page:IsShown() then page:Fit() end
+	end
+	Draw()
+end
+
+local function Create()
+	Skin.Window({ name = "WandererGuildWindow", kicker = L.KICKER, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
+		help = L.HELP_TIP, point = { "TOPLEFT", UIParent, "TOPLEFT", 60, -110 }, save = "guildPos", key = "guild",
+		sounds = { "IG_CHARACTER_INFO_OPEN", "IG_CHARACTER_INFO_CLOSE" },
+		width = WIDTH, height = HEIGHT, minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
+		Build = Build,
+		Layout = Lay,
+	})
+end
+
+function ns.Toggle()
+	if not ns.On() then return SayOff() end
+	if not window then Create() end
+	window:Toggle()
+end
+
+function ns.Open(tab)
+	if not ns.On() then return SayOff() end
+	if tab then current = tab end
+	if not window then Create() end
+	window:Open()
+	ns.ShowTab(current)
+end
+
+-- Init -------------------------------------------------------------------------------------------------------------------
+
+BINDING_HEADER_WANDERERGUILD = "Wanderer Guild"
+BINDING_NAME_WANDERERGUILD_TOGGLE = L.TITLE
+-- (the key does nothing before Init has passed Wanderer's API check)
+function WandererGuild_Toggle() if ns.ready then ns.Toggle() end end
+
+function ns.Init()
+	if not (W and W.RegisterExtension) then return end
+	-- (built on Wanderer's API 31: Skin.Window, ChangeEverywhere, the pad marks)
+	if (W.API or 1) < 31 then return W.Print(L.NEEDS_WANDERER) end
+	drawSoon = U.Debounce(0.1, Draw)
+	W.RegisterExtension({
+		key = "guild",
+		addon = ADDON,
+		slash = "/wguild",
+		title = L.ADDON,
+		news = L.NEWS_LINES,
+		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30 },
+		launcher = {
+			label = L.TITLE,
+			open = function() ns.Toggle() end,
+			count = function() local guild = ns.Guild() return guild.name and guild.online or nil end,
+		},
+		refresh = function()
+			if not ns.On() and window then window:Hide() end
+			ns.RefreshGameButton()
+			ns.PlaceKey()
+			Draw()
+		end,
+		options = function(o)
+			local enabled = o.Checkbox("guild", "enabled", L.ENABLE, L.ENABLE_DESC, function() ns.PlaceKey() ns.RefreshGameButton() end)
+			local on = o.IsOn("guild", "enabled")
+			o.Under(o.Button(L.TITLE, L.OPEN, L.OPEN_DESC, function()
+				o.CloseSettings()
+				ns.Open()
+			end), enabled, on)
+			o.Under(o.Checkbox("guild", "takeKey", L.TAKE_KEY, L.TAKE_KEY_DESC, function() ns.PlaceKey() end), enabled, on)
+			o.Under(o.Checkbox("guild", "gameButton", L.GAME_BUTTON, L.GAME_BUTTON_DESC, function() ns.RefreshGameButton() end), enabled, on)
+			o.Under(o.Checkbox("guild", "log", L.LOG_OPTION, L.LOG_OPTION_DESC, function() ns.DrawSoon() end), enabled, on)
+		end,
+	})
+	SLASH_WANDERERGUILD1 = "/wguild"
+	SlashCmdList.WANDERERGUILD = function() ns.Toggle() end
+	ns.Changed.On(function() ns.DrawSoon() end)
+	ns.InitRoster()
+	local gameLog = CreateFrame("Frame")
+	pcall(gameLog.RegisterEvent, gameLog, "GUILD_EVENT_LOG_UPDATE")
+	gameLog:SetScript("OnEvent", function() ns.ReadGameLog() end)
+	ns.WatchGameWindow()
+	ns.ready = true
+	ns.WatchKeys()
+end
+
+if W and W.WhenLoaded then W.WhenLoaded(ADDON, ns.Init) elseif W and W.Print then W.Print(L.NEEDS_WANDERER) end

@@ -1,0 +1,273 @@
+local _, ns = ...
+local L = ns.L
+
+-- The guild's journal, kept by Wanderer on this computer for each guild (shared by your characters in it), well past
+-- the game's own: arrivals, departures, ranks, levels, the message of the day. Two complete reads of the roster are
+-- compared; a departure is written only when two reads in a row agree that the member is gone (a roster coming in
+-- pieces never makes a false departure). The game's own log (who invited, promoted, removed whom) fills in who did it.
+-- The very first read of a guild only learns who is there: nothing is written for it.
+--
+-- "Since your last visit": what changed since you last closed the window, for this character.
+
+local W = Wanderer
+local U = W and W.Util
+local Safe, Clean = U and U.Safe, U and U.Clean
+
+ns.LOG_MOST = 600 -- entries kept for a guild, the oldest leaving first
+local MATCH_HOURS = 36 -- the game's log and ours speak of the same event within this many hours
+local GONE_READS = 2 -- complete reads in a row without a member before its departure is written
+
+local function Now() return time and time() or 0 end
+
+local function Account()
+	WandererGuildAccountDB = type(WandererGuildAccountDB) == "table" and WandererGuildAccountDB or {}
+	local db = WandererGuildAccountDB
+	db.guilds = type(db.guilds) == "table" and db.guilds or {}
+	db.notes = type(db.notes) == "table" and db.notes or {}
+	return db
+end
+
+function ns.Character()
+	WandererGuildDB = type(WandererGuildDB) == "table" and WandererGuildDB or {}
+	local db = WandererGuildDB
+	db.visits = type(db.visits) == "table" and db.visits or {}
+	return db
+end
+
+-- This guild's own record: { log, known, gone, mains }; an empty one when not in a guild (never kept).
+local empty = { log = {}, known = {}, gone = {}, mains = {} }
+function ns.GuildData()
+	local key = ns.Guild().key
+	if not key then return empty end
+	local guilds = Account().guilds
+	local data = type(guilds[key]) == "table" and guilds[key] or {}
+	guilds[key] = data
+	for _, field in ipairs({ "log", "known", "gone", "mains" }) do data[field] = type(data[field]) == "table" and data[field] or {} end
+	return data
+end
+
+function ns.Log() return ns.GuildData().log end
+
+local function Add(entry)
+	local log = ns.Log()
+	entry.t = entry.t or Now()
+	log[#log + 1] = entry
+	table.sort(log, function(a, b) return (a.t or 0) < (b.t or 0) end)
+	-- (too many: the oldest levels leave first, arrivals, departures and ranks are kept longer)
+	while #log > ns.LOG_MOST do
+		local oldest = 1
+		for at, item in ipairs(log) do
+			if item.kind == "level" then oldest = at break end
+		end
+		table.remove(log, oldest)
+	end
+	return entry
+end
+
+-- An entry of the same kind about the same member near that time (the game's log and ours both saw it).
+local function Near(kind, who, t)
+	for _, entry in ipairs(ns.Log()) do
+		if entry.kind == kind and entry.who == who and math.abs((entry.t or 0) - t) <= MATCH_HOURS * 3600 then return entry end
+	end
+	return nil
+end
+
+local function Logging()
+	local settings = ns.Settings()
+	return settings and settings.enabled and settings.log ~= false
+end
+
+-- Two reads compared -------------------------------------------------------------------------------------------------
+
+function ns.Compare(complete)
+	if not complete then return end
+	local data = ns.GuildData()
+	-- (the journal turned off: what it knows grows old; turned on again, it learns the guild anew, silently)
+	if not Logging() then
+		if ns.Guild().key then data.stale = true end
+		return
+	end
+	if data.stale then
+		wipe(data.known)
+		wipe(data.gone)
+		data.stale = nil
+	end
+	local known, gone = data.known, data.gone
+	local first = next(known) == nil
+	local now = Now()
+	local here = {}
+	for _, member in ipairs(ns.Members()) do
+		local full = member.full
+		here[full] = true
+		gone[full] = nil
+		local was = known[full]
+		if not was then
+			known[full] = { rank = member.rankIndex, level = member.level, class = member.class, joined = not first and now or nil }
+			if not first and not Near("join", full, now) then Add({ kind = "join", who = full, class = member.class }) end
+		else
+			if was.rank ~= member.rankIndex and was.rank then
+				local entry = Near("rank", full, now)
+				if not (entry and entry.to == member.rank) then
+					Add({ kind = "rank", who = full, class = member.class, from = ns.Guild().ranks[was.rank] or "", to = member.rank,
+						up = member.rankIndex < was.rank })
+				end
+			end
+			if was.level and member.level > was.level then
+				Add({ kind = "level", who = full, class = member.class, to = member.level })
+			end
+			was.rank, was.level, was.class = member.rankIndex, member.level, member.class
+		end
+	end
+	for full, was in pairs(known) do
+		if not here[full] then
+			gone[full] = (gone[full] or 0) + 1
+			if gone[full] >= GONE_READS then
+				known[full], gone[full] = nil, nil
+				if not Near("leave", full, now) then
+					Add({ kind = "leave", who = full, class = was.class, from = ns.Guild().ranks[was.rank or -1] or "" })
+				end
+			end
+		end
+	end
+	-- The message of the day changed (its text as it is now).
+	local motd = ns.Guild().motd or ""
+	if data.motd ~= nil and data.motd ~= motd and motd ~= "" then Add({ kind = "motd", text = motd }) end
+	data.motd = motd
+	if ns.LogChanged then ns.LogChanged() end
+end
+
+-- The game's own log ---------------------------------------------------------------------------------------------------
+
+-- Its kinds, as ours: invite and join fill an arrival, promote/demote a rank, remove and quit a departure.
+local function GameEvent(index)
+	local kind, one, two, rank, years, months, days, hours = Safe(GetGuildEventInfo, index)
+	kind, one, two, rank = Clean(kind), Clean(one), Clean(two), Clean(rank)
+	-- (a rank given by its number: its name, the game numbering them from 1)
+	if type(rank) == "number" then rank = ns.Guild().ranks[rank - 1] end
+	if type(rank) ~= "string" then rank = nil end
+	local ago = ((((tonumber(Clean(years)) or 0) * 365 + (tonumber(Clean(months)) or 0) * 30 + (tonumber(Clean(days)) or 0)) * 24)
+		+ (tonumber(Clean(hours)) or 0)) * 3600
+	return kind, one, two, rank, Now() - ago
+end
+
+-- A name of the game's log as the roster writes it (the game often leaves the realm out).
+local function Full(name)
+	if type(name) ~= "string" or name == "" then return nil end
+	local member = ns.Member(name)
+	return member and member.full or name
+end
+
+function ns.ReadGameLog()
+	if not (Logging() and ns.Guild().key) then return end
+	local count = tonumber(Clean(Safe(rawget(_G, "GetNumGuildEvents")))) or 0
+	for index = 1, count do
+		local kind, one, two, rank, t = GameEvent(index)
+		if kind == "invite" and two then
+			local entry = Near("join", Full(two), t)
+			if entry and not entry.by then entry.by = Full(one) end
+		elseif kind == "join" and one then
+			local who = Full(one)
+			if not Near("join", who, t) and ns.GuildData().known[who] then
+				local member = ns.Member(who)
+				Add({ kind = "join", who = who, class = member and member.class, t = t, game = true })
+			end
+		elseif (kind == "promote" or kind == "demote") and two then
+			local who = Full(two)
+			local entry = Near("rank", who, t)
+			if entry then
+				entry.by = entry.by or Full(one)
+			else
+				local member = ns.Member(who)
+				Add({ kind = "rank", who = who, class = member and member.class, to = rank or "", up = kind == "promote", by = Full(one), t = t, game = true })
+			end
+		elseif kind == "remove" and two then
+			local who = Full(two)
+			local entry = Near("leave", who, t)
+			if entry then entry.by, entry.removed = entry.by or Full(one), true
+			elseif not ns.Member(who) then Add({ kind = "leave", who = who, by = Full(one), removed = true, t = t, game = true }) end
+		elseif kind == "quit" and one then
+			local who = Full(one)
+			if not Near("leave", who, t) and not ns.Member(who) then Add({ kind = "leave", who = who, t = t, game = true }) end
+		end
+	end
+	if ns.LogChanged then ns.LogChanged() end
+end
+
+function ns.AskGameLog()
+	local query = rawget(_G, "QueryGuildEventLog")
+	if query then pcall(query) end
+end
+
+-- Words ------------------------------------------------------------------------------------------------------------------
+
+-- A name in its class colour.
+function ns.Named(full, class)
+	local name = ns.Short(full) or "?"
+	local r, g, b = U.ClassColor(class)
+	if not r then return name end
+	return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
+end
+
+-- An entry said in a sentence.
+function ns.Sentence(entry)
+	local who = ns.Named(entry.who, entry.class)
+	local by = entry.by and ns.Named(entry.by, ns.Member(entry.by) and ns.Member(entry.by).class) or nil
+	if entry.kind == "join" then return by and L.LOG_JOIN_BY:format(who, by) or L.LOG_JOIN:format(who) end
+	if entry.kind == "leave" then
+		if entry.removed then return by and L.LOG_REMOVED_BY:format(who, by) or L.LOG_REMOVED:format(who) end
+		return (entry.from and entry.from ~= "") and L.LOG_LEAVE_RANK:format(who, entry.from) or L.LOG_LEAVE:format(who)
+	end
+	if entry.kind == "rank" then
+		local words = entry.up and L.LOG_UP or L.LOG_DOWN
+		local line = words:format(who, entry.to or "")
+		return by and (line .. " " .. L.LOG_BY:format(by)) or line
+	end
+	if entry.kind == "level" then return L.LOG_LEVEL:format(who, entry.to or 0) end
+	if entry.kind == "motd" then return L.LOG_MOTD:format(entry.text or "") end
+	return ""
+end
+
+-- The kinds, their word and tone.
+ns.KINDS = {
+	join = { word = "KIND_JOIN", tone = "green" }, leave = { word = "KIND_LEAVE", tone = "red" },
+	rank = { word = "KIND_RANK", tone = "gold" }, level = { word = "KIND_LEVEL", tone = "blue" }, motd = { word = "KIND_MOTD", tone = "grey" },
+}
+
+-- Since your last visit -----------------------------------------------------------------------------------------------
+
+local function VisitKey() return ns.Guild().key end
+
+-- When this character last closed the window, for this guild (nil: never opened).
+function ns.LastVisit()
+	local key = VisitKey()
+	return key and ns.Character().visits[key] or nil
+end
+
+-- The window closed: the visit ends now.
+function ns.VisitDone()
+	local key = VisitKey()
+	if key then ns.Character().visits[key] = Now() end
+end
+
+-- What changed since: arrivals, departures and ranks (levels and the message are in the journal, not counted here).
+function ns.Since()
+	local since = ns.LastVisit()
+	local out = {}
+	if not since then return out, nil end
+	for _, entry in ipairs(ns.Log()) do
+		if (entry.t or 0) > since and (entry.kind == "join" or entry.kind == "leave" or entry.kind == "rank") then out[#out + 1] = entry end
+	end
+	return out, since
+end
+
+-- Mains by hand ----------------------------------------------------------------------------------------------------------
+
+-- A character linked to its main by you (main: a member's full name; false: never linked, the note aside; nil: as the note says).
+function ns.SetMain(full, main)
+	ns.GuildData().mains[full] = main
+	ns.Alts()
+	ns.Changed.Fire()
+end
+
+-- Your private notes, when Wanderer Chat is not there to keep them (it keeps them with its name card).
+function ns.OwnNotes() return Account().notes end
