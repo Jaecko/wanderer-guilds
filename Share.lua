@@ -9,7 +9,8 @@ local _, ns = ...
 -- older one asks you in a whisper, you answer in a whisper. A card is taken only from its own owner (the game says
 -- who sent a message: nobody can write another's card); a bank seen is taken from any member, shown only to members of
 -- the same rank or higher (never more than the one who saw it could see). Nothing is relayed for someone else.
--- Slow on purpose (one piece of a message every 1.2 seconds), paused in a fight and in an instance.
+-- Slow on purpose (one piece of a message every 1.2 seconds), paused in a fight and in an instance (the kit's
+-- U.AddonChannel).
 
 local W = Wanderer
 local U = W and W.Util
@@ -312,36 +313,13 @@ local function Published()
 	return card.t, Encode(card)
 end
 
--- The queue -------------------------------------------------------------------------------------------------------------
+-- The channel (the kit's U.AddonChannel: pieces, slow, paused in a fight and in an instance) ---------------------------
 
-local queue, sentBurst, waited = {}, 0, 0
-local function Paused()
-	if InCombatLockdown() then return true end
-	local inside = Clean(Safe(IsInInstance))
-	return inside and true or false
+local channel
+local function Send(kind, text, chatType, target)
+	if channel then channel:Send(kind .. "|" .. text, chatType, target) end
 end
-
-local function Send(kind, text, channel, target)
-	if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
-	local id = tostring(math.random(100, 999))
-	local count = math.max(1, math.ceil(#text / CHUNK))
-	for index = 1, count do
-		queue[#queue + 1] = { kind .. "|" .. id .. "|" .. index .. "/" .. count .. "|" .. text:sub((index - 1) * CHUNK + 1, index * CHUNK), channel, target }
-	end
-end
-
-local ticker = CreateFrame("Frame")
-ticker:SetScript("OnUpdate", function(_, elapsed)
-	waited = waited + elapsed
-	if not queue[1] or Paused() then return end
-	if sentBurst >= BURST and waited < EVERY then return end
-	if waited >= EVERY then sentBurst = 0 end
-	waited = 0
-	sentBurst = sentBurst + 1
-	local item = table.remove(queue, 1)
-	Safe(C_ChatInfo.SendAddonMessage, PREFIX, item[1], item[2], item[3])
-end)
-ns.ShareQueue = function() return queue end -- (tests)
+ns.ShareQueue = function() return channel and channel.queue or {} end -- (tests)
 
 -- Talking ----------------------------------------------------------------------------------------------------------------
 
@@ -383,21 +361,6 @@ local function Answer(kind, to)
 	end
 end
 
--- Pieces of a message put together: sender -> id -> pieces.
-local pieces = {}
-local function Gather(sender, id, index, count, text)
-	pieces[sender] = pieces[sender] or {}
-	local parts = pieces[sender][id] or { got = 0, count = count }
-	pieces[sender][id] = parts
-	if not parts[index] then
-		parts[index] = text
-		parts.got = parts.got + 1
-	end
-	if parts.got < parts.count then return nil end
-	pieces[sender][id] = nil
-	return table.concat(parts, "", 1, parts.count)
-end
-
 local function StoreBank(sender, text)
 	local t, rank, tabs = text:match("^(%d+)~(%d+)~(.*)$")
 	t, rank = tonumber(t), tonumber(rank)
@@ -412,19 +375,15 @@ local function StoreBank(sender, text)
 	data.bank = bank
 end
 
-function ns.OnShareMessage(prefix, text, channel, sender)
-	if Clean(prefix) ~= PREFIX then return end
-	text, channel, sender = Clean(text), Clean(channel), Clean(sender)
+-- A whole message heard (sender: the game's own word for who sent it; chatType "GUILD" or "WHISPER").
+function ns.OnShare(sender, text, chatType)
 	if type(text) ~= "string" or type(sender) ~= "string" or not ns.Settings() or not ns.Settings().enabled then return end
 	local member = ns.Member(sender)
 	-- (only members of the guild, never yourself)
 	if not member or member.full == ns.MyFull() then return end
-	local kind, id, index, count, body = text:match("^(%u)|(%d+)|(%d+)/(%d+)|(.*)$")
-	index, count = tonumber(index), tonumber(count)
-	if not kind or not count or count > 40 or index < 1 or index > count then return end
-	local whole = Gather(member.full, id, index, count, body)
-	if not whole then return end
-	if kind == "H" and channel == "GUILD" then
+	local kind, whole = text:match("^(%u)|(.*)$")
+	if not kind then return end
+	if kind == "H" and chatType == "GUILD" then
 		local stamp, bankStamp = whole:match("^(%d+):(%d+)$")
 		stamp, bankStamp = tonumber(stamp), tonumber(bankStamp)
 		local known = Cards()[member.full]
@@ -437,9 +396,9 @@ function ns.OnShareMessage(prefix, text, channel, sender)
 		if stamp and stamp > 0 and (not known or (known.t or 0) < stamp) then Ask("C") end
 		local bank = ns.SharedBank()
 		if bankStamp and bankStamp > 0 and (not bank or (bank.t or 0) < bankStamp) then Ask("B") end
-	elseif kind == "Q" and channel == "WHISPER" and On() then
+	elseif kind == "Q" and chatType == "WHISPER" and On() then
 		if whole == "C" or whole == "B" then Answer(whole, member.full) end
-	elseif kind == "C" and channel == "WHISPER" then
+	elseif kind == "C" and chatType == "WHISPER" then
 		-- (the card of the one who sent it, never of another)
 		local card = Decode(whole)
 		if card then
@@ -448,7 +407,7 @@ function ns.OnShareMessage(prefix, text, channel, sender)
 			ns.Alts()
 			ns.Changed.Fire()
 		end
-	elseif kind == "B" and channel == "WHISPER" then
+	elseif kind == "B" and chatType == "WHISPER" then
 		StoreBank(member.full, whole)
 		ns.Changed.Fire()
 	end
@@ -595,15 +554,15 @@ end
 -- Init -------------------------------------------------------------------------------------------------------------------
 
 function ns.InitShare()
-	if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then Safe(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
+	channel = U.AddonChannel(PREFIX, { every = EVERY, burst = BURST, chunk = CHUNK })
+	channel:On(ns.OnShare)
 	helloSoon = U.Debounce(30, function() ns.Hello() end)
 	local events = CreateFrame("Frame")
-	for _, event in ipairs({ "CHAT_MSG_ADDON", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "QUEST_LOG_UPDATE", "TRAIT_CONFIG_UPDATED",
+	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "QUEST_LOG_UPDATE", "TRAIT_CONFIG_UPDATED",
 		"UPDATE_FACTION", "SKILL_LINES_CHANGED",
 		"GUILDBANKBAGSLOTS_CHANGED" }) do pcall(events.RegisterEvent, events, event) end
 	local readBank = U.Debounce(2, function() ns.ReadBank() end)
-	events:SetScript("OnEvent", function(_, event, ...)
-		if event == "CHAT_MSG_ADDON" then return ns.OnShareMessage(...) end
+	events:SetScript("OnEvent", function(_, event)
 		if not On() then return end
 		if event == "PLAYER_ENTERING_WORLD" then
 			C_Timer.After(20 + math.random() * 20, function() ns.Hello() end)

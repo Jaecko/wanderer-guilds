@@ -39,15 +39,6 @@ local function Text(value)
 	return type(value) == "string" and value or ""
 end
 
--- Hours since the member was last seen: 0 while online, nil when the game does not say.
-local function Hours(index, online)
-	if online then return 0 end
-	local years, months, days, hours = Safe(GetGuildRosterLastOnline, index)
-	years, months, days, hours = tonumber(Clean(years)), tonumber(Clean(months)), tonumber(Clean(days)), tonumber(Clean(hours))
-	if not (years or months or days or hours) then return nil end
-	return (((years or 0) * 365 + (months or 0) * 30 + (days or 0)) * 24) + (hours or 0)
-end
-
 -- The guild's two texts, from the newest call the game has.
 local function Motd()
 	local get = C_GuildInfo and C_GuildInfo.GetMOTD or rawget(_G, "GetGuildRosterMOTD")
@@ -160,34 +151,19 @@ function ns.Read()
 	guild.name, guild.rank, guild.rankIndex = Clean(name), Clean(rankName), tonumber(Clean(rankIndex))
 	local realm = Clean(Safe(GetRealmName)) or ""
 	guild.key = guild.name and (realm .. "|" .. guild.name) or nil
-	local total = tonumber(Clean(Safe(GetNumGuildMembers))) or 0
-	local online, read = 0, 0
-	for index = 1, total do
-		local full, rank, rankAt, level, className, zone, note, officerNote, isOnline, status, class, _, _, mobile, _, _, guid =
-			Safe(GetGuildRosterInfo, index)
-		full = Clean(full)
-		-- (a member whose rank, level or class the game kept secret: shown, but the read is not complete for the journal)
-		if type(full) == "string" and full ~= "" and tonumber(Clean(rankAt)) and tonumber(Clean(level)) and Clean(class) then
-			read = read + 1
-		end
-		if type(full) == "string" and full ~= "" then
-			local here = Clean(isOnline) and true or false
-			local member = {
-				index = index, full = full, name = ns.Short(full), guid = Clean(guid),
-				rank = Text(rank), rankIndex = tonumber(Clean(rankAt)) or 99, level = tonumber(Clean(level)) or 0,
-				className = Text(className), class = Clean(class), zone = Text(zone), note = Text(note), officerNote = Text(officerNote),
-				online = here, mobile = Clean(mobile) and true or false, status = tonumber(Clean(status)) or 0,
-			}
-			member.hours = Hours(index, here)
-			if here then online = online + 1 end
-			members[#members + 1] = member
-			byName[full] = member
-			byName[member.name] = byName[member.name] or member
-			byName[U.Fold(member.name)] = byName[U.Fold(member.name)] or member
-		end
+	-- (the roster as the kit reads it for the whole family; a member whose rank, level or class the game kept secret is
+	-- shown, but the read is not complete for the journal)
+	local read, complete = U.GuildRoster()
+	local online = 0
+	for _, member in ipairs(read) do
+		if member.online then online = online + 1 end
+		members[#members + 1] = member
+		byName[member.full] = member
+		byName[member.name] = byName[member.name] or member
+		byName[U.Fold(member.name)] = byName[U.Fold(member.name)] or member
 	end
-	guild.total, guild.online = total, online
-	guild.complete = total > 0 and read == total
+	guild.total, guild.online = tonumber(Clean(Safe(GetNumGuildMembers))) or #read, online
+	guild.complete = complete
 	-- Ranks: the game's are numbered from 1, a member's from 0.
 	wipe(guild.ranks)
 	local count = tonumber(Clean(Safe(GuildControlGetNumRanks))) or 0
@@ -210,7 +186,7 @@ function ns.Ask()
 	local now = GetTime and GetTime() or 0
 	if now - askedAt < 10 then return end
 	askedAt = now
-	if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) elseif rawget(_G, "GuildRoster") then pcall(_G.GuildRoster) end
+	U.AskGuildRoster()
 end
 function ns.AskAgainSoon() askedAt = 0 end -- (after a change of ours: a rank, an invitation)
 

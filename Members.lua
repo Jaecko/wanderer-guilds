@@ -303,7 +303,7 @@ local function Lift(row, by)
 end
 
 local function MemberTip(member)
-	local lines = { ns.Named(member.full, member.class) }
+	local lines = { U.ClassName(member.full, member.class) }
 	lines[#lines + 1] = { L.LEVEL_CLASS:format(member.level, member.className), Skin.RGB("soft") }
 	local where, tone = ns.Where(member)
 	lines[#lines + 1] = { where, Skin.RGB(tone == "good" and "good" or tone == "bad" and "bad" or tone == "warn" and "warn" or "soft") }
@@ -316,8 +316,7 @@ local function MemberTip(member)
 end
 
 local function Color(member)
-	local r, g, b = U.ClassColor(member.class)
-	if not r then return Skin.COLORS.text end
+	local r, g, b = U.ClassRGB(member.class)
 	if member.online then return { r, g, b } end
 	-- (offline: the class colour, quieter)
 	return { r * 0.7 + 0.1, g * 0.7 + 0.1, b * 0.7 + 0.1 }
@@ -582,8 +581,8 @@ local function DrawCard()
 	local joined = known and known.joined and date and date(L.DATE_FORMAT, known.joined) or nil
 	local chars = {}
 	local main = ns.Player(member)
-	chars[#chars + 1] = ns.Named(main.full, main.class) .. (main == member and "" or " " .. Skin.Colorize(L.MAIN_WORD, "muted"))
-	for _, alt in ipairs(main.alts or {}) do chars[#chars + 1] = ns.Named(alt.full, alt.class) end
+	chars[#chars + 1] = U.ClassName(main.full, main.class) .. (main == member and "" or " " .. Skin.Colorize(L.MAIN_WORD, "muted"))
+	for _, alt in ipairs(main.alts or {}) do chars[#chars + 1] = U.ClassName(alt.full, alt.class) end
 	local values = {
 		rank = ranks > 0 and L.RANK_OF:format(member.rank, member.rankIndex + 1, ranks) or member.rank,
 		joined = joined and L.JOINED_SEEN:format(joined) or Skin.Colorize(L.JOINED_BEFORE, "muted"),

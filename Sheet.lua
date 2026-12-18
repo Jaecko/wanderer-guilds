@@ -14,9 +14,6 @@ local Safe, Clean = U and U.Safe, U and U.Clean
 
 local WIDTH, LEFT = 700, 250
 local SLOT_ORDER = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
-local SLOT_WORDS = { [1] = "HEADSLOT", [2] = "NECKSLOT", [3] = "SHOULDERSLOT", [15] = "BACKSLOT", [5] = "CHESTSLOT", [9] = "WRISTSLOT",
-	[10] = "HANDSSLOT", [6] = "WAISTSLOT", [7] = "LEGSSLOT", [8] = "FEETSLOT", [11] = "FINGER0SLOT", [12] = "FINGER1SLOT",
-	[13] = "TRINKET0SLOT", [14] = "TRINKET1SLOT", [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT", [18] = "RANGEDSLOT" }
 local SCHOOLS = { "RESISTANCE2_NAME", "RESISTANCE3_NAME", "RESISTANCE4_NAME", "RESISTANCE5_NAME", "RESISTANCE6_NAME" }
 
 local sheet, gearList, infoList
@@ -25,25 +22,9 @@ local shown -- the full name of the member shown
 function ns.SheetMember() return shown and ns.Member(shown) or nil end
 
 -- The unit the game sees for that member (to show them as they are), or nil.
-local function UnitOf(member)
-	local units = { "target", "focus", "mouseover" }
-	for index = 1, 40 do units[#units + 1] = "raid" .. index end
-	for index = 1, 4 do units[#units + 1] = "party" .. index end
-	for index = 1, 40 do units[#units + 1] = "nameplate" .. index end
-	for _, unit in ipairs(units) do
-		if Clean(Safe(UnitIsPlayer, unit)) and Clean(Safe(UnitIsVisible, unit)) then
-			local name, realm = Safe(UnitName, unit)
-			name, realm = Clean(name), Clean(realm)
-			if name and (name == member.name or (realm and (name .. "-" .. realm) == member.full)) then return unit end
-		end
-	end
-	if member.full == ns.MyFull() then return "player" end
-	return nil
-end
+local function UnitOf(member) return U.UnitOf(member.full) end
 
 -- Words ------------------------------------------------------------------------------------------------------------------
-
-local function SlotName(slot) return rawget(_G, SLOT_WORDS[slot]) or tostring(slot) end
 
 local function FactionName(id)
 	local reputation = rawget(_G, "C_Reputation")
@@ -118,7 +99,7 @@ local function DrawGear()
 			local id = tonumber(item.item:match("^(%d+)"))
 			local link = "item:" .. item.item
 			local level = U.ItemLevel and U.ItemLevel(link)
-			row:Fill({ name = ns.ItemName(id) or SlotName(item.slot), icon = U.ItemIcon(id), quality = U.ItemQuality(id), link = link }, false,
+			row:Fill({ name = U.ItemLabel(id, ns.DrawSheet), icon = U.ItemIcon(id), quality = U.ItemQuality(id), link = link }, false,
 				{ level = Skin.Colorize(level and tostring(level) or "", "soft") })
 		else
 			row:Fill(nil)

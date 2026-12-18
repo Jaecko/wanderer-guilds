@@ -20,15 +20,8 @@ local kindChosen = ""
 
 -- Web addresses -------------------------------------------------------------------------------------------------------
 
--- The first web address of a text (discord.gg/..., https://..., www....), or nil.
-function ns.Address(text)
-	if type(text) ~= "string" then return nil end
-	local found = text:match("https?://[%w%-%._~:/%?#%[%]@!%$&'%(%)%*%+,;=%%]+")
-		or text:match("www%.[%w%-%.]+[%w%-%._~:/%?#%%=&]*")
-		or text:match("discord%.gg/[%w%-]+") or text:match("discord%.com/invite/[%w%-]+")
-	if found then found = found:gsub("[%.,;:%)]+$", "") end
-	return found
-end
+-- The first web address of a text (the kit's U.FindAddresses), or nil.
+function ns.Address(text) return U.FindAddresses(text)[1] end
 
 function ns.CopyAddress(text)
 	local address = ns.Address(text)

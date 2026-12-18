@@ -20,12 +20,10 @@ local current = "members"
 local pages = {}
 local TABS = { "members", "log", "guild", "raids", "bank", "officers" }
 
-function ns.Settings() return W and W.Settings and W.Settings("guild") or nil end
-function ns.On()
-	local settings = ns.Settings()
-	return settings and settings.enabled and true or false
-end
-local function SayOff() W.Print(L.EXT_TURNED_OFF:format(L.ADDON)) end
+-- (the family's common start: settings, the switch, "turned off" said as every addon says it)
+local kit = W.ExtensionKit and W.ExtensionKit("guild", L) or {}
+ns.Settings, ns.On = kit.Settings or function() return nil end, kit.On or function() return false end
+local SayOff = kit.SayOff or function() end
 
 function ns.Window() return window end
 function ns.WindowShown() return window ~= nil and window:IsShown() end
@@ -254,7 +252,7 @@ function WandererGuild_Toggle() if ns.ready then ns.Toggle() end end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 31: Skin.Window, ChangeEverywhere, the pad marks)
-	if (W.API or 1) < 33 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 34 then return W.Print(L.NEEDS_WANDERER) end
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",

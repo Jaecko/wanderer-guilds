@@ -12,9 +12,7 @@ local L = ns.L
 -- window (setting takeKey, for this session only, as Wanderer Adventures does with the group finder key).
 
 local W = Wanderer
-local U = W and W.Util
 local Skin = W and W.Skin
-local Safe, Clean = U and U.Safe, U and U.Clean
 
 local function GameWindow() return rawget(_G, "CommunitiesFrame") end
 local function GameShown()
@@ -90,67 +88,27 @@ function ns.InviteSaid(field)
 	W.Print(L.USE_MOUSE)
 end
 
--- The button in the game's window ------------------------------------------------------------------------------------
+-- The button in the game's window (the kit's Skin.GameWindowButton) ---------------------------------------------
 
 local inGame
-
-function ns.RefreshGameButton()
-	if not inGame then return end
-	local settings = ns.Settings()
-	inGame:SetShown(settings ~= nil and settings.enabled and settings.gameButton and true or false)
-end
-
-function ns.InstallGameButton()
-	local frame = GameWindow()
-	if inGame or not frame then return inGame ~= nil end
-	inGame = Skin.SmallButton(frame, Skin.GlyphText("chevron", "label") .. " " .. L.ADDON, function() ns.Open() end, L.GAME_BUTTON_TIP, 20)
-	inGame:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -4, 4)
-	inGame:SetFrameLevel(frame:GetFrameLevel() + 20)
-	ns.RefreshGameButton()
-	return true
-end
-
+function ns.RefreshGameButton() if inGame then inGame.Refresh() end end
 function ns.WatchGameWindow()
-	if ns.InstallGameButton() then return end
-	local events = CreateFrame("Frame")
-	events:RegisterEvent("ADDON_LOADED")
-	events:SetScript("OnEvent", function(self)
-		if ns.InstallGameButton() then self:UnregisterEvent("ADDON_LOADED") end
-	end)
+	inGame = Skin.GameWindowButton({ frame = GameWindow, text = L.ADDON, chevron = true, tip = L.GAME_BUTTON_TIP, onClick = function() ns.Open() end,
+		shown = function()
+			local settings = ns.Settings()
+			return settings ~= nil and settings.enabled and settings.gameButton and true or false
+		end })
 end
 
--- The game's guild key -------------------------------------------------------------------------------------------------
--- An override binding on our own frame, out of a fight only, set again when the keys change; the player's key
--- bindings stay as they are. The game's button in the menu bar still opens the game's window.
+-- The game's guild key (the kit's Skin.TakeGameKeys): it opens Wanderer's window, for this session only; the player's key
+-- bindings stay as they are, the guild button of the menu bar still opens the game's window.
 
-local GAME_KEYS = { "TOGGLEGUILDTAB" }
-local keyOwner, takenKeys
-
-function ns.PlaceKey()
-	if InCombatLockdown() then return U.AfterFight("guildKey", ns.PlaceKey) end
-	local settings = ns.Settings()
-	local keys = {}
-	if ns.ready and settings and settings.enabled and settings.takeKey ~= false and GetBindingKey then
-		for _, action in ipairs(GAME_KEYS) do
-			for _, key in ipairs({ Safe(GetBindingKey, action) }) do
-				key = Clean(key)
-				if type(key) == "string" and key ~= "" then keys[#keys + 1] = key end
-			end
-		end
-	end
-	table.sort(keys)
-	local now = table.concat(keys, ",")
-	if now == (takenKeys or "") then return end
-	takenKeys = now
-	keyOwner = keyOwner or CreateFrame("Frame")
-	Safe(ClearOverrideBindings, keyOwner)
-	for _, key in ipairs(keys) do Safe(SetOverrideBinding, keyOwner, false, key, "WANDERERGUILD_TOGGLE") end
-end
-ns.TakenKeys = function() return takenKeys end -- (tests)
-
+local keys
+function ns.PlaceKey() if keys then keys.Apply() end end
+ns.TakenKeys = function() return keys and keys.Taken() end -- (tests)
 function ns.WatchKeys()
-	local events = CreateFrame("Frame")
-	for _, event in ipairs({ "UPDATE_BINDINGS", "PLAYER_ENTERING_WORLD" }) do events:RegisterEvent(event) end
-	events:SetScript("OnEvent", function() ns.PlaceKey() end)
-	ns.PlaceKey()
+	keys = Skin.TakeGameKeys({ key = "guildKey", map = { TOGGLEGUILDTAB = "WANDERERGUILD_TOGGLE" }, wanted = function()
+		local settings = ns.Settings()
+		return ns.ready and settings and settings.enabled and settings.takeKey ~= false
+	end })
 end

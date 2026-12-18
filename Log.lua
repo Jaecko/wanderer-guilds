@@ -203,18 +203,10 @@ end
 
 -- Words ------------------------------------------------------------------------------------------------------------------
 
--- A name in its class colour.
-function ns.Named(full, class)
-	local name = ns.Short(full) or "?"
-	local r, g, b = U.ClassColor(class)
-	if not r then return name end
-	return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
-end
-
 -- An entry said in a sentence.
 function ns.Sentence(entry)
-	local who = ns.Named(entry.who, entry.class)
-	local by = entry.by and ns.Named(entry.by, ns.Member(entry.by) and ns.Member(entry.by).class) or nil
+	local who = U.ClassName(entry.who, entry.class)
+	local by = entry.by and U.ClassName(entry.by, ns.Member(entry.by) and ns.Member(entry.by).class) or nil
 	if entry.kind == "join" then return by and L.LOG_JOIN_BY:format(who, by) or L.LOG_JOIN:format(who) end
 	if entry.kind == "leave" then
 		if entry.removed then return by and L.LOG_REMOVED_BY:format(who, by) or L.LOG_REMOVED:format(who) end

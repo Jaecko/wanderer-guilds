@@ -29,17 +29,10 @@ function ns.RolesText(roles)
 	return out[1] and table.concat(out, ", ") or nil
 end
 
--- An item's name, asked of the game when it does not know it yet (the page is drawn again as it comes).
-local asking = false
+-- An item's name (the kit's U.ItemLabel: asked of the game when unknown, the pages drawn again as it comes).
 function ns.ItemName(id)
-	local name = U.ItemName and U.ItemName(id)
-	if name then return name end
-	if U.LoadItem then U.LoadItem(id) end
-	if not asking then
-		asking = true
-		C_Timer.After(1, function() asking = false ns.DrawSoon() end)
-	end
-	return nil
+	local name, known = U.ItemLabel(id, ns.DrawSoon)
+	return known and name or nil
 end
 
 -- Talents shared ("Feral:31;Restoration:20"): "Feral 31 / Restoration 20".
@@ -280,7 +273,7 @@ local function DrawBank()
 			row:Fill(nil)
 		end
 	end
-	local seenBy = bank and bank.by and ns.Named(bank.by, ns.Member(bank.by) and ns.Member(bank.by).class)
+	local seenBy = bank and bank.by and U.ClassName(bank.by, ns.Member(bank.by) and ns.Member(bank.by).class)
 	if higher then
 		bankPage.head:SetText(Skin.Colorize(L.BANK_HIGHER, "muted"))
 	elseif bank then
