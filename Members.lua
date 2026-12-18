@@ -508,7 +508,8 @@ local function DrawCard()
 		y = y - tall - 4
 	end
 	-- (the buttons moved under a secure one laid over them: it follows, or goes)
-	ns.PlaceOverlays()
+	local carrier = ns.Window() and ns.Carrier()
+	if carrier then carrier:Place() end
 end
 
 -- The page ------------------------------------------------------------------------------------------------------------

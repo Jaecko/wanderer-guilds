@@ -4,11 +4,9 @@ local L = ns.L
 -- The game's guild window, never replaced and never opened by our code (its opening run under our taint could turn
 -- the game's own actions against it). Our buttons that open it, change a rank or invite a player each have a secure
 -- button of the game's kind laid exactly over them: it clicks the game's guild button (the micro menu's), or runs the
--- game's own command (/gpromote, /gdemote, /ginvite), the game answering in its own clean run. They hang on a carrier
--- of their own (as Wanderer Professions' spell buttons): never children of our window (a protected child would lock
--- it in a fight), hidden by the game's state driver as a fight begins and shown again after only while our window is.
--- A controller reaches them through the window's outside pieces and presses them by name. In a fight, our own button
--- under them only says to wait.
+-- game's own command (/gpromote, /gdemote, /ginvite), the game answering in its own clean run: Wanderer's kit
+-- (Skin.SecureOver), hidden in a fight, reached and pressed by the controller. In a fight, our own button under them
+-- only says to wait.
 --
 -- Also here: a small button in the game's window, opening Wanderer's; and the game's guild key opening Wanderer's
 -- window (setting takeKey, for this session only, as Wanderer Adventures does with the group finder key).
@@ -35,108 +33,11 @@ local function UseKeyDown()
 	return value == true or value == 1 or value == "1"
 end
 
--- Secure buttons over ours --------------------------------------------------------------------------------------------
+-- Secure buttons over ours (the kit's: Skin.SecureOver, on the window's carrier) -------------------------------------
 
-local CARRIER_DRIVER = "[combat] on; off"
-local CARRIER_SNIPPET = [[
-	if newstate == "on" then self:Hide() elseif self:GetAttribute("wanted") then self:Show() end
-]]
-local carrier
-local secure = {} -- secure button -> { under, what }
-
--- What it does now: { "click", button } or { "macro", text }, or nil (our own button then answers alone).
-local function Apply(button, what)
-	local action = what()
-	button:SetAttribute("type", action and action[1] or nil)
-	button:SetAttribute("clickbutton", action and action[1] == "click" and action[2] or nil)
-	button:SetAttribute("macrotext", action and action[1] == "macro" and action[2] or nil)
-	return action ~= nil
-end
-
--- Laid exactly over our button, in the screen's own measures, with what it does now; hidden when our button is not
--- shown or has nothing to do. Out of a fight only.
-local function Place(button, under, what)
-	if InCombatLockdown() then return end
-	if not (under:IsVisible() and not (under.IsEnabled and under:IsEnabled() == false) and Apply(button, what)) then
-		button:Hide()
-		return
-	end
-	local left, bottom, width, height = under:GetLeft(), under:GetBottom(), under:GetWidth(), under:GetHeight()
-	if not (left and bottom and width and height) then return button:Hide() end
-	local scale = under:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	button:ClearAllPoints()
-	button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * scale, bottom * scale)
-	button:SetSize(width * scale, height * scale)
-	button:SetFrameStrata(under:GetFrameStrata())
-	button:SetFrameLevel(math.min(9000, under:GetFrameLevel() + 20))
-	button:Show()
-end
-
-function ns.PlaceOverlays()
-	if InCombatLockdown() or not (carrier and carrier:IsShown()) then return end
-	for button, own in pairs(secure) do Place(button, own.under, own.what) end
-end
-
-local function Carrier()
-	if carrier then return carrier end
-	carrier = CreateFrame("Frame", "WandererGuildSecure", UIParent, "SecureHandlerStateTemplate")
-	carrier:Hide()
-	carrier:SetAttribute("wanted", false)
-	carrier:SetAttribute("_onstate-combat", CARRIER_SNIPPET)
-	if rawget(_G, "RegisterStateDriver") then _G.RegisterStateDriver(carrier, "combat", CARRIER_DRIVER) end
-	-- (a window dragged, resized, a card drawn again: the buttons follow)
-	local since = 0
-	carrier:SetScript("OnUpdate", function(_, elapsed)
-		since = since + elapsed
-		if since < 0.2 then return end
-		since = 0
-		ns.PlaceOverlays()
-	end)
-	return carrier
-end
-function ns.Carrier() return carrier end
-function ns.SecureButtons() return secure end -- (tests) -- (the window's pieces outside it, for the controller)
-
--- The carrier shown while our window is (out of a fight; after it, as the window is then).
-function ns.SyncOverlays()
-	if not carrier then return end
-	if InCombatLockdown() then return U.AfterFight("guildCarrier", ns.SyncOverlays) end
-	local want = ns.WindowShown and ns.WindowShown() or false
-	carrier:SetAttribute("wanted", want)
-	carrier:SetShown(want)
-	if want then ns.PlaceOverlays() end
-end
-ns.PutAwayOverlays = ns.SyncOverlays
-
--- A secure button over `under` doing what(); its click done, after() runs (the roster asked again...).
-function ns.SecureOver(under, name, what, after)
-	if InCombatLockdown() then
-		U.AfterFight(name, function() ns.SecureOver(under, name, what, after) end)
-		return nil
-	end
-	local ok, button = pcall(CreateFrame, "Button", name, Carrier(), "SecureActionButtonTemplate")
-	if not ok or not button then return nil end
-	button:RegisterForClicks("AnyUp", "AnyDown")
-	button:Hide()
-	secure[button] = { under = under, what = what }
-	-- (its words and hover are our button's)
-	button:SetScript("OnEnter", function()
-		local run = under:GetScript("OnEnter")
-		if run then run(under) end
-	end)
-	button:SetScript("OnLeave", function()
-		local run = under:GetScript("OnLeave")
-		if run then run(under) end
-	end)
-	button.padTip = under.padTip
-	-- (registered for both halves of a press: ours for the one the game acts on)
-	button:SetScript("PostClick", function(_, _, down)
-		if down ~= nil and (down and true or false) ~= UseKeyDown() then return end
-		Skin.Play("click")
-		if after then after() end
-	end)
-	return button
-end
+local function Window() return ns.Window and ns.Window() end
+function ns.SecureOver(under, name, what, after) return Skin.SecureOver(Window(), under, name, what, after) end
+function ns.Carrier() return Skin.SecureCarrier(Window()) end -- (tests)
 
 -- Our button's own click, when no secure button took it (a fight, a controller): what to do instead.
 function ns.SecureSaid()
@@ -148,7 +49,6 @@ end
 
 -- Our button that opens the game's guild window (a controller presses the game's own key for it).
 function ns.GameButton(under, name)
-	under.padBinding = function() return not GameShown() and "TOGGLEGUILDTAB" or nil end
 	return ns.SecureOver(under, name, function()
 		local target = ns.GameOpener()
 		return target and { "click", target } or nil

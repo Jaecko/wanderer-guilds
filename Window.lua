@@ -202,11 +202,9 @@ local function Build(self)
 		ns.Ask()
 		ns.AskGameLog()
 		ns.ShowTab(current)
-		ns.SyncOverlays()
 	end)
 	self:HookScript("OnHide", function()
 		ns.VisitDone()
-		ns.PutAwayOverlays()
 		Skin.CancelAsk()
 	end)
 end
@@ -225,8 +223,6 @@ local function Create()
 		width = WIDTH, height = HEIGHT, minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
 		Build = Build,
 		Layout = Lay,
-		-- (the secure buttons over ours stand on a carrier of their own: the controller reaches them there)
-		pad = { outside = function() return { ns.Carrier() } end },
 	})
 end
 
@@ -254,7 +250,7 @@ function WandererGuild_Toggle() if ns.ready then ns.Toggle() end end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 31: Skin.Window, ChangeEverywhere, the pad marks)
-	if (W.API or 1) < 31 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 32 then return W.Print(L.NEEDS_WANDERER) end
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",
