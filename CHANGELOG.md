@@ -1,4 +1,4 @@
-# Wanderer Guilds 1.0.1
+# Wanderer Guilds 1.0.2
 
-### Fixed
-- The sheet of a member who shares nothing says it once, whole, inside the window.
+### Changed
+- The addon is now called Wanderer Guilds, like its CurseForge page. Its folder becomes WandererGuilds.
