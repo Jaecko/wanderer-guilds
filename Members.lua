@@ -177,11 +177,11 @@ end
 
 -- The members page narrowed to a dungeon or raid (Wanderer Adventures: "In the guild"): its levels, online first.
 function ns.ShowPlace(area)
+	if ns.Open then ns.Open("members") end
 	placeChosen = tonumber(area) or 0
 	query, rankChosen, classChosen = "", -1, ""
 	if search then search:SetText("") end
 	Refilter()
-	if ns.Open then ns.Open("members") end
 end
 
 -- How many online members are between two levels, or can come to a place (its levels); for the other addons.
@@ -202,11 +202,11 @@ end
 
 -- The members page on a span of levels (Wanderer Adventures' place, which knows its levels but not its zone): the search.
 function ns.ShowLevels(low, high)
+	if ns.Open then ns.Open("members") end
 	placeChosen, rankChosen, classChosen = 0, -1, ""
 	query = ("%d-%d"):format(tonumber(low) or 1, tonumber(high) or tonumber(low) or 1)
 	if search then search:SetText(query) end
 	Refilter()
-	if ns.Open then ns.Open("members") end
 end
 
 -- The list ----------------------------------------------------------------------------------------------------------
@@ -658,6 +658,8 @@ end
 
 function ns.DrawMembers()
 	if not page then return end
+	-- (filters set from elsewhere, Wanderer Adventures' levels: the menus' words follow)
+	for _, box in ipairs({ rankBox, classBox, placeBox }) do if box.Refresh then box:Refresh() end end
 	if not frozen or regather or not entries[1] then
 		regather = nil
 		local hidden

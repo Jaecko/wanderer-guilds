@@ -57,7 +57,7 @@ end
 -- shown or has nothing to do. Out of a fight only.
 local function Place(button, under, what)
 	if InCombatLockdown() then return end
-	if not (under:IsVisible() and (not under.IsEnabled or under:IsEnabled()) and Apply(button, what)) then
+	if not (under:IsVisible() and not (under.IsEnabled and under:IsEnabled() == false) and Apply(button, what)) then
 		button:Hide()
 		return
 	end
@@ -94,7 +94,8 @@ local function Carrier()
 	end)
 	return carrier
 end
-function ns.Carrier() return carrier end -- (the window's pieces outside it, for the controller)
+function ns.Carrier() return carrier end
+function ns.SecureButtons() return secure end -- (tests) -- (the window's pieces outside it, for the controller)
 
 -- The carrier shown while our window is (out of a fight; after it, as the window is then).
 function ns.SyncOverlays()

@@ -408,6 +408,9 @@ local function DrawOfficers()
 	local page = officersPage
 	page.count:SetText(Count())
 	page.days:SetShown(mode ~= "banned")
+	-- (the menus' words as the list now is: a mode chosen elsewhere, the days of that mode)
+	if page.mode.Refresh then page.mode:Refresh() end
+	if page.days.Refresh then page.days:Refresh() end
 	local can = ns.Guild().can
 	page.inviteTitle:SetShown(can.invite)
 	page.inviteField:SetShown(can.invite)
@@ -466,7 +469,7 @@ local function BuildOfficers(page)
 	idleList = Skin.Table(page, {
 		width = 480, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER,
 		columns = { { key = "seen", title = L.COL_SEEN, width = 120 }, { key = "rank", title = L.COL_RANK, width = 110, drop = 1 } },
-		onClick = function(entry, mouse)
+		onClick = function(entry)
 			if entry.banned then
 				return Skin.Ask(L.UNBAN_ASK:format(entry.banned.name), function() ns.Unban(entry.banned.name) end)
 			end
@@ -484,6 +487,7 @@ local function BuildOfficers(page)
 	Skin.Tooltip(page.invite, L.INVITE_GUILD_TIP)
 	if page.invite.Fit then page.invite:Fit() end
 	ns.InviteButton(page.invite, page.inviteField)
+	ns.InviteField = function() return page.inviteField end -- (tests, the layout scenes)
 	page.ban = Skin.SmallButton(page, L.BAN_ADD, function() ns.AskBan() end, L.BAN_ADD_TIP, 24)
 	page.hint = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	page.hint:SetJustifyH("LEFT")
