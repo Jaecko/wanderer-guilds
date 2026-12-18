@@ -112,11 +112,18 @@ local function Alts()
 		folded[U.Fold(member.name)] = folded[U.Fold(member.name)] or member
 	end
 	local links = Links()
+	-- (mains the players declared themselves, with Wanderer Guild's sharing: their characters of this guild)
+	local declared = {}
+	for _, card in pairs(ns.Cards and ns.Cards() or {}) do
+		if card.main and card.chars then
+			for _, full in ipairs(card.chars) do if full ~= card.main then declared[full] = card.main end end
+		end
+	end
 	for _, member in ipairs(members) do
 		local chosen = links[member.full]
 		local main = chosen and byName[chosen] or nil
 		if chosen == false then main = nil
-		elseif not main then main = MainFromNote(member, folded) end
+		elseif not main then main = (declared[member.full] and byName[declared[member.full]]) or MainFromNote(member, folded) end
 		member.main = main ~= member and main or nil
 	end
 	-- (a main that is itself another's alt: the one above it, once; never a loop)

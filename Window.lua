@@ -18,7 +18,7 @@ local MOTD_ROOM = 28 -- the message of the day's line, between the chips and the
 local window
 local current = "members"
 local pages = {}
-local TABS = { "members", "log", "guild", "officers" }
+local TABS = { "members", "log", "guild", "raids", "bank", "officers" }
 
 function ns.Settings() return W and W.Settings and W.Settings("guild") or nil end
 function ns.On()
@@ -63,6 +63,8 @@ end
 -- The tabs as your rank wants them (Officers only with a rank that does something).
 local function Tabs()
 	local list = { { "members", L.TAB_MEMBERS }, { "log", L.TAB_LOG }, { "guild", L.TAB_GUILD } }
+	list[#list + 1] = { "raids", L.TAB_RAIDS }
+	list[#list + 1] = { "bank", L.TAB_BANK }
 	if Officer() then list[#list + 1] = { "officers", L.TAB_OFFICERS } end
 	return list
 end
@@ -188,6 +190,8 @@ local function Build(self)
 	end
 	ns.BuildMembers(pages.members)
 	ns.BuildPages(pages)
+	ns.BuildRaids(pages.raids)
+	ns.BuildBank(pages.bank)
 	-- Not in a guild.
 	self.none = Skin.Text(self, "GameTooltipText", "soft")
 	self.none:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -20)
@@ -258,7 +262,10 @@ function ns.Init()
 		slash = "/wguild",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
-		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30, promoteDays = 14 },
+		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30, promoteDays = 14,
+			-- (sharing with the guild: off until the player turns it on; then each part, all on; raids off)
+			share = false, shareMain = true, shareGear = true, shareKeys = true, shareQuests = true, shareRecipes = true, shareBank = true,
+			raid = false, roles = "" },
 		launcher = {
 			label = L.TITLE,
 			open = function() ns.Toggle() end,
@@ -280,12 +287,22 @@ function ns.Init()
 			o.Under(o.Checkbox("guild", "takeKey", L.TAKE_KEY, L.TAKE_KEY_DESC, function() ns.PlaceKey() end), enabled, on)
 			o.Under(o.Checkbox("guild", "gameButton", L.GAME_BUTTON, L.GAME_BUTTON_DESC, function() ns.RefreshGameButton() end), enabled, on)
 			o.Under(o.Checkbox("guild", "log", L.LOG_OPTION, L.LOG_OPTION_DESC, function() ns.DrawSoon() end), enabled, on)
+			-- Sharing with the guild, and each of its parts.
+			o.Header(L.SECTION_SHARE)
+			local share = o.Checkbox("guild", "share", L.SHARE, L.SHARE_DESC, function() ns.Hello(true) ns.DrawSoon() end)
+			o.Under(share, enabled, on)
+			local sharing = on and o.IsOn("guild", "share")
+			for _, part in ipairs({ "shareMain", "shareGear", "shareKeys", "shareQuests", "shareRecipes", "shareBank" }) do
+				local key = part:upper():gsub("SHARE", "SHARE_")
+				o.Under(o.Checkbox("guild", part, L[key], L[key .. "_DESC"], function() ns.CardChanged() end), share, sharing)
+			end
 		end,
 	})
 	SLASH_WANDERERGUILD1 = "/wguild"
 	SlashCmdList.WANDERERGUILD = function() ns.Toggle() end
 	ns.Changed.On(function() ns.DrawSoon() end)
 	ns.InitRoster()
+	ns.InitShare()
 	local gameLog = CreateFrame("Frame")
 	pcall(gameLog.RegisterEvent, gameLog, "GUILD_EVENT_LOG_UPDATE")
 	gameLog:SetScript("OnEvent", function() ns.ReadGameLog() end)
@@ -303,6 +320,9 @@ function ns.Init()
 		CountFor = function(area) return ns.On() and ns.CountFor(area) or nil end,
 		ShowPlace = function(area) if ns.On() then ns.ShowPlace(area) end end,
 		CountBetween = function(low, high) return ns.On() and ns.CountBetween(low, high) or nil end,
+		-- (the members who know a recipe, by its spell id; who has quests in a dungeon, by its name)
+		Crafters = function(spell) return ns.On() and ns.Crafters(spell) or {} end,
+		QuestCountByName = function(name) return ns.On() and ns.QuestCountByName(name) or 0 end,
 		ShowLevels = function(low, high) if ns.On() then ns.ShowLevels(low, high) end end,
 	}
 	ns.WatchGameWindow()

@@ -207,6 +207,22 @@ local function DrawGuild()
 	if left.edit:IsShown() then y = y + left.edit:GetHeight() + 12 end
 	-- The guild's crafters found with Wanderer Professions this session (its "Guild?" on a recipe).
 	local crafters = Crafters()
+	-- The dungeons members have quests in (shared with the guild): the most wanted first.
+	local places = {}
+	for area, count in pairs(ns.QuestPlaces()) do places[#places + 1] = { name = U.AreaName(area) or "?", count = count } end
+	table.sort(places, function(a, b) if a.count ~= b.count then return a.count > b.count end return a.name < b.name end)
+	local wanted = {}
+	for at = 1, math.min(8, #places) do wanted[#wanted + 1] = L.WANTED_LINE:format(places[at].name, places[at].count) end
+	left.wanted:SetShown(ns.Sharing() or places[1] ~= nil)
+	if left.wanted:IsShown() then
+		left.wanted.text:SetWidth(half - 16)
+		left.wanted.text:SetText(wanted[1] and table.concat(wanted, "\n") or Skin.Colorize(L.WANTED_NONE, "muted"))
+		local tall = 6 + left.wanted.label:GetStringHeight() + 3 + left.wanted.text:GetStringHeight() + 8
+		left.wanted:ClearAllPoints()
+		left.wanted:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
+		left.wanted:SetSize(half, tall)
+		y = y + tall + 10
+	end
 	left.crafters:SetShown(crafters ~= nil)
 	if crafters then
 		left.crafters.text:SetWidth(half - 16)
@@ -302,6 +318,13 @@ local function BuildGuild(page)
 		label:SetText(L.HOUR_SHORT:format(hour))
 		page.right.hourLabels[index] = label
 	end
+	page.left.wanted = Skin.Panel(page)
+	page.left.wanted.label = Skin.Caps(page.left.wanted, L.SECTION_WANTED, "kicker")
+	page.left.wanted.label:SetPoint("TOPLEFT", page.left.wanted, "TOPLEFT", 8, -6)
+	page.left.wanted.text = Skin.Text(page.left.wanted, "GameTooltipText", "text")
+	page.left.wanted.text:SetJustifyH("LEFT")
+	page.left.wanted.text:SetPoint("TOPLEFT", page.left.wanted.label, "BOTTOMLEFT", 0, -3)
+	Skin.Tooltip(page.left.wanted, L.WANTED_TIP)
 	page.left.crafters = Skin.Panel(page)
 	page.left.crafters.label = Skin.Caps(page.left.crafters, L.SECTION_CRAFTERS, "kicker")
 	page.left.crafters.label:SetPoint("TOPLEFT", page.left.crafters, "TOPLEFT", 8, -6)
@@ -525,5 +548,7 @@ end
 function ns.DrawPage(name)
 	if name == "log" then DrawLog()
 	elseif name == "guild" then DrawGuild()
-	elseif name == "officers" then DrawOfficers() end
+	elseif name == "officers" then DrawOfficers()
+	elseif name == "raids" then ns.DrawRaids()
+	elseif name == "bank" then ns.DrawBank() end
 end

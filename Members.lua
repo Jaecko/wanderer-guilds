@@ -393,6 +393,23 @@ local function BuildCard(parent)
 	card.lines.rank.key:SetText(L.LINE_RANK)
 	card.lines.joined.key:SetText(L.LINE_JOINED)
 	card.lines.chars.key:SetText(L.LINE_CHARACTERS)
+	-- What the member shares with the guild (Share.lua): their own card.
+	card.sharedTitle = Skin.Caps(card, L.SECTION_SHARED, "kicker")
+	card.shared = {}
+	for _, key in ipairs({ "roles", "spec", "raids", "gear", "keys", "quests", "recipes" }) do
+		card.shared[key] = Line(card)
+		card.shared[key].key:SetText(L["SHARED_" .. key:upper()])
+	end
+	card.gear = {}
+	for index = 1, 17 do
+		local icon = Skin.Icon(card, 20)
+		icon:EnableMouse(true)
+		icon.padTip = true
+		Skin.ItemTooltip(icon, function(self) return self.link end, "ANCHOR_RIGHT")
+		card.gear[index] = icon
+	end
+	card.sharedNone = Skin.Text(card, "GameTooltipTextSmall", "muted")
+	card.sharedNone:SetJustifyH("LEFT")
 	local function Current() return ns.CardMember() end
 	card.whisper = Skin.SmallButton(card, L.WHISPER, function() ns.Whisper(Current()) end, nil, 24)
 	card.invite = Skin.SmallButton(card, L.INVITE, function() ns.InviteToGroup(Current()) end, nil, 24)
@@ -416,6 +433,81 @@ local function BuildCard(parent)
 	end
 end
 
+-- The member's shared card under the rest: each line only when they share it; their gear in squares.
+local function DrawShared(member, y, width, keyWidth)
+	local shared = ns.Card(member.full)
+	if member.full == ns.MyFull() and ns.Sharing() then shared = ns.MyCard() end
+	y = y - 10
+	card.sharedTitle:ClearAllPoints()
+	card.sharedTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+	card.sharedTitle:SetShown(true)
+	y = y - 18
+	if not shared then
+		card.sharedNone:ClearAllPoints()
+		card.sharedNone:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+		card.sharedNone:SetWidth(width)
+		card.sharedNone:SetText(L.SHARED_NONE)
+		card.sharedNone:Show()
+		return y - card.sharedNone:GetStringHeight() - 4
+	end
+	local quests = {}
+	for area, found in pairs(shared.quests or {}) do
+		if found[1] then quests[#quests + 1] = (U.AreaName(area) or "?") .. (#found > 1 and (" (" .. #found .. ")") or "") end
+	end
+	table.sort(quests)
+	local values = {
+		roles = ns.RolesText(shared.roles),
+		spec = ns.SpecText(shared.spec),
+		raids = shared.raid and Skin.Colorize(L.WANTS_RAIDS, "good") or Skin.Colorize(L.NO_RAIDS, "muted"),
+		gear = shared.ilvl and shared.ilvl > 0 and L.GEAR_LEVEL:format(shared.ilvl) or nil,
+		keys = ns.KeysText(shared),
+		quests = quests[1] and table.concat(quests, ", ") or nil,
+		recipes = shared.recipes and #shared.recipes > 0 and U.Plural(#shared.recipes, L.RECIPES_ONE, L.RECIPES) or nil,
+	}
+	for _, key in ipairs({ "roles", "spec", "raids", "gear", "keys", "quests", "recipes" }) do
+		local line, value = card.shared[key], values[key]
+		line:SetShown(value ~= nil)
+		if value then
+			line.value:ClearAllPoints()
+			line.value:SetPoint("TOPLEFT", line, "TOPLEFT", keyWidth, 0)
+			line.value:SetWidth(math.max(60, width - keyWidth))
+			line.value:SetText(value)
+			local tall = math.max(line.key:GetStringHeight(), line.value:GetStringHeight())
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+			line:SetSize(width, tall)
+			y = y - tall - 4
+			-- (the gear: a square for each piece worn, its tooltip the game's)
+			if key == "gear" and shared.gear then
+				local at = 0
+				for slot = 1, 18 do
+					local item = shared.gear[slot]
+					if item and at < #card.gear then
+						at = at + 1
+						local icon = card.gear[at]
+						local id = tonumber(item:match("^(%d+)"))
+						icon.link = "item:" .. item
+						icon:Set(U.ItemIcon(id), U.ItemQuality(id))
+						icon:ClearAllPoints()
+						icon:SetPoint("TOPLEFT", card, "TOPLEFT", keyWidth + ((at - 1) % 9) * 22, y - math.floor((at - 1) / 9) * 22)
+						icon:Show()
+					end
+				end
+				if at > 0 then y = y - math.ceil(at / 9) * 22 - 4 end
+			end
+		end
+	end
+	if shared.got then
+		card.sharedNone:ClearAllPoints()
+		card.sharedNone:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+		card.sharedNone:SetWidth(width)
+		card.sharedNone:SetText(L.SHARED_UPDATED:format(U.AgoWords(math.max(60, (time and time() or 0) - (shared.t or shared.got)))))
+		card.sharedNone:Show()
+		y = y - card.sharedNone:GetStringHeight() - 4
+	end
+	return y
+end
+
 local function DrawCard()
 	if not card then return end
 	local member = ns.CardMember()
@@ -426,6 +518,10 @@ local function DrawCard()
 	for _, piece in ipairs({ card.name, card.sub, card.notesTitle, card.guildTitle, card.whisper, card.invite, card.note, card.mainLink }) do piece:SetShown(shown) end
 	for _, box in pairs(card.boxes) do box:SetShown(shown) end
 	for _, line in pairs(card.lines) do line:SetShown(shown) end
+	card.sharedTitle:SetShown(false)
+	card.sharedNone:SetShown(false)
+	for _, line in pairs(card.shared) do line:SetShown(false) end
+	for _, icon in ipairs(card.gear) do icon:Hide() end
 	for _, button in ipairs({ card.up, card.down, card.game, card.editPublic, card.editOfficer }) do button:SetShown(false) end
 	if not member then return end
 	local can = ns.Guild().can
@@ -494,6 +590,7 @@ local function DrawCard()
 	}
 	local keyWidth = 0
 	for _, line in pairs(card.lines) do keyWidth = math.max(keyWidth, U.Measure(line.key, "GetStringWidth", 90)) end
+	for _, line in pairs(card.shared) do keyWidth = math.max(keyWidth, U.Measure(line.key, "GetStringWidth", 90)) end
 	keyWidth = keyWidth + 12
 	for _, key in ipairs({ "rank", "joined", "chars" }) do
 		local line = card.lines[key]
@@ -507,6 +604,7 @@ local function DrawCard()
 		line:SetSize(width, tall)
 		y = y - tall - 4
 	end
+	DrawShared(member, y, width, keyWidth)
 	-- (the buttons moved under a secure one laid over them: it follows, or goes)
 	local carrier = ns.Window() and ns.Carrier()
 	if carrier then carrier:Place() end
