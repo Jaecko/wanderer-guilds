@@ -47,10 +47,8 @@ local function InfoRows(_, card)
 	local rows = {}
 	local function Head(words) rows[#rows + 1] = { header = words } end
 	local function Line(name, value) if value and value ~= "" then rows[#rows + 1] = { name = name, value = value } end end
-	if not card then
-		Head(L.SHEET_NOTHING)
-		return rows
-	end
+	-- (nothing shared: no row, the table's own empty text says it, wrapped inside the column)
+	if not card then return rows end
 	Head(L.SECTION_SHEET_PLAY)
 	Line(L.SHARED_ROLES, ns.RolesText(card.roles))
 	Line(L.SHARED_SPEC, ns.SpecText(card.spec))
@@ -116,6 +114,8 @@ local function DrawInfo()
 		elseif item then row:Fill({ name = item.name, color = Skin.COLORS.label }, false, { value = item.value })
 		else row:Fill(nil) end
 	end
+	infoList.empty:SetText(L.SHEET_NOTHING)
+	infoList.empty:SetShown(infoRows[1] == nil)
 end
 
 local function Draw()
@@ -152,7 +152,12 @@ local function Draw()
 		model:Hide()
 		sheet.how:SetText(Skin.Colorize(L.MODEL_NONE, "muted"))
 	end
-	gearList.empty:SetText(card and L.SHEET_NO_GEAR or L.SHEET_NOTHING)
+	-- (said once, on the right: the gear column only says it has none)
+	gearList.empty:SetText(L.SHEET_NO_GEAR)
+	-- (no character to show: the words where it would stand, not under an empty space)
+	sheet.how:ClearAllPoints()
+	if model:IsShown() then sheet.how:SetPoint("TOPLEFT", model, "BOTTOMLEFT", 0, -4)
+	else sheet.how:SetPoint("TOPLEFT", model, "TOPLEFT", 0, 0) end
 	DrawGear()
 	infoRows = InfoRows(member, card)
 	DrawInfo()
@@ -219,3 +224,4 @@ function ns.OpenSheet(full)
 	Draw()
 end
 function ns.Sheet() return sheet end -- (tests)
+function ns.SheetLists() return gearList, infoList end -- (tests)
