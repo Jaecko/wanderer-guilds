@@ -298,7 +298,7 @@ local function BuildGuild(page)
 	page.left.edit = Skin.Button(page, L.EDIT_IN_GAME, function() ns.OpenGameSaid() end)
 	Skin.Tooltip(page.left.edit, L.EDIT_TEXTS_TIP)
 	if page.left.edit.Fit then page.left.edit:Fit() end
-	ns.GameButton(page.left.edit, "WandererGuildGameTexts")
+	ns.GameButton(page.left.edit, "WandererGuildsGameTexts")
 	page.right = Skin.Panel(page)
 	page.right.text = Skin.Text(page.right, "GameTooltipText", "text")
 	page.right.text:SetJustifyH("LEFT")

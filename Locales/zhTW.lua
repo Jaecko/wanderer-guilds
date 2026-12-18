@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- Wanderer Guild: 繁體中文.
+-- Wanderer Guilds: 繁體中文.
 ns.LOCALES.zhTW = {
-	ADDON = "Wanderer Guild",
+	ADDON = "Wanderer Guilds",
 	TITLE = "公會",
 	KICKER = "公會",
 	NEEDS_WANDERER = "Guild 需要較新的 Wanderer（1.4.203 或更高）：請更新它。",
@@ -203,7 +203,7 @@ ns.LOCALES.zhTW = {
 	TAB_BANK = "銀行",
 	SECTION_SHARE = "與公會分享",
 	SHARE = "與我的公會分享",
-	SHARE_DESC = "在使用 Wanderer Guild 的成員之間,透過插件訊息進行(不會出現在任何聊天中):你只發佈自己的資料卡,即下方勾選的部分;你會收到他們的資料卡。戰鬥中和副本中暫停。關閉後不會傳送任何內容,你的資料卡也不再提供。",
+	SHARE_DESC = "在使用 Wanderer Guilds 的成員之間,透過插件訊息進行(不會出現在任何聊天中):你只發佈自己的資料卡,即下方勾選的部分;你會收到他們的資料卡。戰鬥中和副本中暫停。關閉後不會傳送任何內容,你的資料卡也不再提供。",
 	SHARE_MAIN = "我的主角色和我的角色",
 	SHARE_MAIN_DESC = "你在這個公會的角色以及哪個是主角色(依 Wanderer 角色視窗的記錄):公會會將它們放在一起顯示。",
 	SHARE_GEAR = "我的裝備",
@@ -281,7 +281,7 @@ ns.LOCALES.zhTW = {
 	SHEET_BUTTON = "角色資訊",
 	SHEET_TIP = "顯示在此視窗旁的成員資訊：角色、裝備、天賦、通行資格、抗性、技能和聲望。",
 	SHEET_KICKER = "角色資訊",
-	SHEET_NOTHING = "該成員尚未分享任何內容（Wanderer Guild 的分享，見其設定）。",
+	SHEET_NOTHING = "該成員尚未分享任何內容（Wanderer Guilds 的分享，見其設定）。",
 	SHEET_NO_GEAR = "未分享裝備。",
 	SECTION_SHEET_PLAY = "遊戲",
 	SHEET_ATTUNED = "已獲資格",

@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: Wanderer Guild
+## Title: Wanderer Guilds
 ## Notes: Your guild at a glance: who is online and where, who has been away and for how long, notes whole, a journal of arrivals, departures and ranks.
 ## Notes-frFR: Votre guilde d'un coup d'œil : qui est en ligne et où, qui est absent et depuis quand, les notes entières, un journal des arrivées, départs et rangs.
 ## Notes-deDE: Deine Gilde auf einen Blick: wer online ist und wo, wer wie lange fort ist, ganze Notizen, ein Journal der Beitritte, Austritte und Ränge.
@@ -12,14 +12,14 @@
 ## Notes-zhCN: 一眼看清你的公会：谁在线、在哪里，谁离开了多久，完整备注，加入、离开与职位变动的日志。
 ## Notes-zhTW: 一眼看清你的公會：誰在線上、在哪裡，誰離開了多久，完整備註，加入、離開與階級變動的日誌。
 ## Category: Chat & Communication
-## Version: 1.0.1
+## Version: 1.0.2
 ## Author: Jaekco
 ## X-Curse-Project-ID: 1884236
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## RequiredDeps: Wanderer
 ## OptionalDeps: WandererChat
-## SavedVariables: WandererGuildAccountDB
-## SavedVariablesPerCharacter: WandererGuildDB
+## SavedVariables: WandererGuildsAccountDB
+## SavedVariablesPerCharacter: WandererGuildsDB
 ## X-License: GPL-3.0-or-later
 ## X-Website: https://wanderer-addon.com
 

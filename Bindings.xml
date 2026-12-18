@@ -1,5 +1,5 @@
 <Bindings>
-	<Binding name="WANDERERGUILD_TOGGLE" header="WANDERERGUILD">
-		WandererGuild_Toggle()
+	<Binding name="WANDERERGUILDS_TOGGLE" header="WANDERERGUILDS">
+		WandererGuilds_Toggle()
 	</Binding>
 </Bindings>

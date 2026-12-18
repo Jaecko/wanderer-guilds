@@ -1,4 +1,4 @@
-# Publishes Wanderer Guild on CurseForge and GitHub when a version tag (v0.35.0...)
+# Publishes Wanderer Guilds on CurseForge and GitHub when a version tag (v0.35.0...)
 # is pushed. Ordinary pushes publish nothing.
 name: Release
 

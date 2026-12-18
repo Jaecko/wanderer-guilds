@@ -1,12 +1,12 @@
 local _, ns = ...
 
--- Wanderer Guild speaks the ten languages of Wanderer. English is the base (here); the client's language
+-- Wanderer Guilds speaks the ten languages of Wanderer. English is the base (here); the client's language
 -- comes in its own file, loaded after (Locales/<code>.lua); a word missing falls back to English, then to the
 -- words Wanderer shares with every addon. Edited with extension_locales.js.
 
 local LOCALES = {
 	enUS = {
-		ADDON = "Wanderer Guild",
+		ADDON = "Wanderer Guilds",
 		TITLE = "Guild",
 		KICKER = "Guild",
 		NEEDS_WANDERER = "Guild needs a newer Wanderer (1.4.203 or later): update it.",
@@ -207,7 +207,7 @@ local LOCALES = {
 		TAB_BANK = "Bank",
 		SECTION_SHARE = "Sharing with the guild",
 		SHARE = "Share with my guild",
-		SHARE_DESC = "Between members who use Wanderer Guild, by addon messages (nothing in any chat): you publish only your own card, the parts ticked below; you receive theirs. Paused in a fight and in an instance. Off, nothing is sent and your card is no longer offered.",
+		SHARE_DESC = "Between members who use Wanderer Guilds, by addon messages (nothing in any chat): you publish only your own card, the parts ticked below; you receive theirs. Paused in a fight and in an instance. Off, nothing is sent and your card is no longer offered.",
 		SHARE_MAIN = "My main and my characters",
 		SHARE_MAIN_DESC = "Your characters of this guild and which is your main (as Wanderer's characters window knows them): the guild sees them together.",
 		SHARE_GEAR = "My gear",
@@ -285,7 +285,7 @@ local LOCALES = {
 		SHEET_BUTTON = "Character sheet",
 		SHEET_TIP = "The member's sheet beside this window: their character, gear, talents, attunements, resistances, skills and reputations.",
 		SHEET_KICKER = "Character sheet",
-		SHEET_NOTHING = "This member shares nothing yet (Wanderer Guild's sharing, in their settings).",
+		SHEET_NOTHING = "This member shares nothing yet (Wanderer Guilds's sharing, in their settings).",
 		SHEET_NO_GEAR = "No gear shared.",
 		SECTION_SHEET_PLAY = "Play",
 		SHEET_ATTUNED = "Attuned",

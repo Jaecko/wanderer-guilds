@@ -1,6 +1,6 @@
-# BigWigs packager: the zip is the addon folder "WandererGuild", the changelog of the version is CHANGELOG.md
+# BigWigs packager: the zip is the addon folder "WandererGuilds", the changelog of the version is CHANGELOG.md
 # (written at each release from the full changelog).
-package-as: WandererGuild
+package-as: WandererGuilds
 
 manual-changelog:
   filename: CHANGELOG.md
@@ -9,6 +9,6 @@ manual-changelog:
 ignore:
   - README.md
 
-# Shown on CurseForge: Wanderer Guild needs Wanderer.
+# Shown on CurseForge: Wanderer Guilds needs Wanderer.
 required-dependencies:
   - wanderer

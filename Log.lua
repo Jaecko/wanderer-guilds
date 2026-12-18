@@ -20,16 +20,16 @@ local GONE_READS = 2 -- complete reads in a row without a member before its depa
 local function Now() return time and time() or 0 end
 
 local function Account()
-	WandererGuildAccountDB = type(WandererGuildAccountDB) == "table" and WandererGuildAccountDB or {}
-	local db = WandererGuildAccountDB
+	WandererGuildsAccountDB = type(WandererGuildsAccountDB) == "table" and WandererGuildsAccountDB or {}
+	local db = WandererGuildsAccountDB
 	db.guilds = type(db.guilds) == "table" and db.guilds or {}
 	db.notes = type(db.notes) == "table" and db.notes or {}
 	return db
 end
 
 function ns.Character()
-	WandererGuildDB = type(WandererGuildDB) == "table" and WandererGuildDB or {}
-	local db = WandererGuildDB
+	WandererGuildsDB = type(WandererGuildsDB) == "table" and WandererGuildsDB or {}
+	local db = WandererGuildsDB
 	db.visits = type(db.visits) == "table" and db.visits or {}
 	return db
 end

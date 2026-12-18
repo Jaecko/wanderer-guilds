@@ -141,7 +141,7 @@ local function WriteNote(member, text, public)
 	heard:RegisterEvent("ADDON_ACTION_BLOCKED")
 	heard:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 	heard:SetScript("OnEvent", function(_, _, addon)
-		if addon == "WandererGuild" or addon == "Wanderer" then refused = true end
+		if addon == "WandererGuilds" or addon == "Wanderer" then refused = true end
 	end)
 	local set = C_GuildInfo and C_GuildInfo.SetNote
 	if set and member.guid then
@@ -423,7 +423,7 @@ local function BuildCard(parent)
 	ns.RankButton(card.up, true)
 	ns.RankButton(card.down, false)
 	card.game = Skin.SmallButton(card, L.EDIT_IN_GAME, function() ns.OpenGameSaid() end, L.EDIT_IN_GAME_TIP, 24)
-	ns.GameButton(card.game, "WandererGuildGameCard")
+	ns.GameButton(card.game, "WandererGuildsGameCard")
 	card.empty = Skin.Text(card, "GameTooltipText", "muted")
 	card.empty:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
 	card.empty:SetJustifyH("LEFT")

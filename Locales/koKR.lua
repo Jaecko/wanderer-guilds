@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- Wanderer Guild: 한국어.
+-- Wanderer Guilds: 한국어.
 ns.LOCALES.koKR = {
-	ADDON = "Wanderer Guild",
+	ADDON = "Wanderer Guilds",
 	TITLE = "길드",
 	KICKER = "길드",
 	NEEDS_WANDERER = "Guild에는 더 최신 Wanderer(1.4.203 이상)가 필요합니다. 업데이트하세요.",
@@ -203,7 +203,7 @@ ns.LOCALES.koKR = {
 	TAB_BANK = "은행",
 	SECTION_SHARE = "길드와 공유",
 	SHARE = "내 길드와 공유",
-	SHARE_DESC = "Wanderer Guild를 사용하는 길드원끼리 애드온 메시지로 주고받습니다(어떤 채팅에도 나타나지 않음). 아래에서 선택한 부분의 내 정보 카드만 공개하고, 다른 길드원의 카드를 받습니다. 전투 중과 인스턴스에서는 일시 중지됩니다. 끄면 아무것도 전송되지 않고 내 카드도 더 이상 제공되지 않습니다.",
+	SHARE_DESC = "Wanderer Guilds를 사용하는 길드원끼리 애드온 메시지로 주고받습니다(어떤 채팅에도 나타나지 않음). 아래에서 선택한 부분의 내 정보 카드만 공개하고, 다른 길드원의 카드를 받습니다. 전투 중과 인스턴스에서는 일시 중지됩니다. 끄면 아무것도 전송되지 않고 내 카드도 더 이상 제공되지 않습니다.",
 	SHARE_MAIN = "내 주 캐릭터와 내 캐릭터",
 	SHARE_MAIN_DESC = "이 길드의 내 캐릭터와 주 캐릭터(Wanderer의 캐릭터 창이 아는 대로): 길드가 함께 볼 수 있습니다.",
 	SHARE_GEAR = "내 장비",
@@ -281,7 +281,7 @@ ns.LOCALES.koKR = {
 	SHEET_BUTTON = "캐릭터 정보",
 	SHEET_TIP = "이 창 옆에 표시되는 길드원의 정보: 캐릭터, 장비, 특성, 입장 조건, 저항, 기술, 평판.",
 	SHEET_KICKER = "캐릭터 정보",
-	SHEET_NOTHING = "이 길드원은 아직 아무것도 공유하지 않습니다 (Wanderer Guild 공유, 해당 길드원의 설정).",
+	SHEET_NOTHING = "이 길드원은 아직 아무것도 공유하지 않습니다 (Wanderer Guilds 공유, 해당 길드원의 설정).",
 	SHEET_NO_GEAR = "공유된 장비가 없습니다.",
 	SECTION_SHEET_PLAY = "게임",
 	SHEET_ATTUNED = "입장 가능",

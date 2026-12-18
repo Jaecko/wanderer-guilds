@@ -103,7 +103,7 @@ local function Alts()
 		folded[U.Fold(member.name)] = folded[U.Fold(member.name)] or member
 	end
 	local links = Links()
-	-- (mains the players declared themselves, with Wanderer Guild's sharing: their characters of this guild)
+	-- (mains the players declared themselves, with Wanderer Guilds's sharing: their characters of this guild)
 	local declared = {}
 	for _, card in pairs(ns.Cards and ns.Cards() or {}) do
 		if card.main and card.chars then

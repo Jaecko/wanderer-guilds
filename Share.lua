@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Sharing with the guild (off until the player turns it on, each part chosen): what the game does not share itself,
--- between members who use Wanderer Guild. Each player publishes only their own card:
+-- between members who use Wanderer Guilds. Each player publishes only their own card:
 --   main and characters (from Wanderer's ledger of your characters), roles, raids wanted and when (the Raids tab),
 --   gear (what you wear, its average level), keys and attunements, the dungeon quests of your log (Wanderer Quests),
 --   the recipes you know (Wanderer Professions); and, apart, what you saw in the guild bank.

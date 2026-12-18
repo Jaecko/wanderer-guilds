@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- Wanderer Guild: Français.
+-- Wanderer Guilds: Français.
 ns.LOCALES.frFR = {
-	ADDON = "Wanderer Guild",
+	ADDON = "Wanderer Guilds",
 	TITLE = "Guilde",
 	KICKER = "Guilde",
 	NEEDS_WANDERER = "Guild a besoin d'un Wanderer plus récent (1.4.203 ou plus) : mettez-le à jour.",
@@ -203,7 +203,7 @@ ns.LOCALES.frFR = {
 	TAB_BANK = "Banque",
 	SECTION_SHARE = "Partage avec la guilde",
 	SHARE = "Partager avec ma guilde",
-	SHARE_DESC = "Entre membres qui utilisent Wanderer Guild, par messages d'addon (rien dans aucun canal) : vous ne publiez que votre propre fiche, les parties cochées dessous ; vous recevez les leurs. En pause en combat et en instance. Désactivé, rien n'est envoyé et votre fiche n'est plus proposée.",
+	SHARE_DESC = "Entre membres qui utilisent Wanderer Guilds, par messages d'addon (rien dans aucun canal) : vous ne publiez que votre propre fiche, les parties cochées dessous ; vous recevez les leurs. En pause en combat et en instance. Désactivé, rien n'est envoyé et votre fiche n'est plus proposée.",
 	SHARE_MAIN = "Mon principal et mes personnages",
 	SHARE_MAIN_DESC = "Vos personnages de cette guilde et votre principal (tels que la fenêtre des personnages de Wanderer les connaît) : la guilde les voit ensemble.",
 	SHARE_GEAR = "Mon équipement",
@@ -281,7 +281,7 @@ ns.LOCALES.frFR = {
 	SHEET_BUTTON = "Fiche de personnage",
 	SHEET_TIP = "La fiche du membre à côté de cette fenêtre : son personnage, son équipement, ses talents, ses accès, ses résistances, ses compétences et ses réputations.",
 	SHEET_KICKER = "Fiche de personnage",
-	SHEET_NOTHING = "Ce membre ne partage rien pour l'instant (partage de Wanderer Guild, dans ses réglages).",
+	SHEET_NOTHING = "Ce membre ne partage rien pour l'instant (partage de Wanderer Guilds, dans ses réglages).",
 	SHEET_NO_GEAR = "Aucun équipement partagé.",
 	SECTION_SHEET_PLAY = "Jeu",
 	SHEET_ATTUNED = "Accès obtenu",

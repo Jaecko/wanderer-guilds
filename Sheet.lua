@@ -165,7 +165,7 @@ end
 ns.DrawSheet = Draw
 
 local function Create()
-	sheet = Skin.Window({ name = "WandererGuildSheet", kind = "sheet", kicker = L.SHEET_KICKER, title = "", sounds = false, gap = 8,
+	sheet = Skin.Window({ name = "WandererGuildsSheet", kind = "sheet", kicker = L.SHEET_KICKER, title = "", sounds = false, gap = 8,
 		key = "guildSheet", width = WIDTH, height = 600, minWidth = 640, maxWidth = 960, pad = {},
 		onClose = function(self) shown = nil self:Hide() end,
 		Build = function(self)

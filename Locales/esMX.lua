@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- Wanderer Guild: Español.
+-- Wanderer Guilds: Español.
 ns.LOCALES.esES = {
-	ADDON = "Wanderer Guild",
+	ADDON = "Wanderer Guilds",
 	TITLE = "Hermandad",
 	KICKER = "Hermandad",
 	NEEDS_WANDERER = "Guild necesita un Wanderer más reciente (1.4.203 o posterior): actualízalo.",
@@ -203,7 +203,7 @@ ns.LOCALES.esES = {
 	TAB_BANK = "Banco",
 	SECTION_SHARE = "Compartir con la hermandad",
 	SHARE = "Compartir con mi hermandad",
-	SHARE_DESC = "Entre miembros que usan Wanderer Guild, mediante mensajes de addon (nada en ningún chat): solo publicas tu propia ficha, las partes marcadas abajo; recibes las suyas. En pausa en combate y en instancia. Desactivado, no se envía nada y tu ficha deja de ofrecerse.",
+	SHARE_DESC = "Entre miembros que usan Wanderer Guilds, mediante mensajes de addon (nada en ningún chat): solo publicas tu propia ficha, las partes marcadas abajo; recibes las suyas. En pausa en combate y en instancia. Desactivado, no se envía nada y tu ficha deja de ofrecerse.",
 	SHARE_MAIN = "Mi personaje principal y mis personajes",
 	SHARE_MAIN_DESC = "Tus personajes de esta hermandad y cuál es tu principal (tal como los conoce la ventana de personajes de Wanderer): la hermandad los ve juntos.",
 	SHARE_GEAR = "Mi equipo",
@@ -281,7 +281,7 @@ ns.LOCALES.esES = {
 	SHEET_BUTTON = "Hoja de personaje",
 	SHEET_TIP = "La hoja del miembro junto a esta ventana: su personaje, equipo, talentos, accesos, resistencias, habilidades y reputaciones.",
 	SHEET_KICKER = "Hoja de personaje",
-	SHEET_NOTHING = "Este miembro aún no comparte nada (compartir de Wanderer Guild, en sus ajustes).",
+	SHEET_NOTHING = "Este miembro aún no comparte nada (compartir de Wanderer Guilds, en sus ajustes).",
 	SHEET_NO_GEAR = "Ningún equipo compartido.",
 	SECTION_SHEET_PLAY = "Juego",
 	SHEET_ATTUNED = "Acceso logrado",

@@ -1,4 +1,4 @@
-# Wanderer Guild
+# Wanderer Guilds
 
 Your guild at a glance. Made for World of Warcraft Forever.
 An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wanderer 1.4.186 or later.

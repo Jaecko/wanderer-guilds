@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- Wanderer Guild: Italiano.
+-- Wanderer Guilds: Italiano.
 ns.LOCALES.itIT = {
-	ADDON = "Wanderer Guild",
+	ADDON = "Wanderer Guilds",
 	TITLE = "Gilda",
 	KICKER = "Gilda",
 	NEEDS_WANDERER = "Guild richiede un Wanderer più recente (1.4.203 o successivo): aggiornalo.",
@@ -203,7 +203,7 @@ ns.LOCALES.itIT = {
 	TAB_BANK = "Banca",
 	SECTION_SHARE = "Condivisione con la gilda",
 	SHARE = "Condividi con la mia gilda",
-	SHARE_DESC = "Tra i membri che usano Wanderer Guild, tramite messaggi dell'addon (niente in nessuna chat): pubblichi solo la tua scheda, le parti spuntate qui sotto; ricevi le loro. In pausa in combattimento e nelle istanze. Disattivato, non viene inviato nulla e la tua scheda non è più offerta.",
+	SHARE_DESC = "Tra i membri che usano Wanderer Guilds, tramite messaggi dell'addon (niente in nessuna chat): pubblichi solo la tua scheda, le parti spuntate qui sotto; ricevi le loro. In pausa in combattimento e nelle istanze. Disattivato, non viene inviato nulla e la tua scheda non è più offerta.",
 	SHARE_MAIN = "Il mio personaggio principale e i miei personaggi",
 	SHARE_MAIN_DESC = "I tuoi personaggi di questa gilda e quale è il tuo principale (come li conosce la finestra dei personaggi di Wanderer): la gilda li vede insieme.",
 	SHARE_GEAR = "Il mio equipaggiamento",
@@ -281,7 +281,7 @@ ns.LOCALES.itIT = {
 	SHEET_BUTTON = "Scheda personaggio",
 	SHEET_TIP = "La scheda del membro accanto a questa finestra: personaggio, equipaggiamento, talenti, accessi, resistenze, abilità e reputazioni.",
 	SHEET_KICKER = "Scheda personaggio",
-	SHEET_NOTHING = "Questo membro non condivide ancora nulla (condivisione di Wanderer Guild, nelle sue impostazioni).",
+	SHEET_NOTHING = "Questo membro non condivide ancora nulla (condivisione di Wanderer Guilds, nelle sue impostazioni).",
 	SHEET_NO_GEAR = "Nessun equipaggiamento condiviso.",
 	SECTION_SHEET_PLAY = "Gioco",
 	SHEET_ATTUNED = "Accesso ottenuto",

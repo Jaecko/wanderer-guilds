@@ -56,7 +56,7 @@ end
 
 -- A rank changed by the game's own command: one step, for that member.
 function ns.RankButton(under, up)
-	return ns.SecureOver(under, up and "WandererGuildPromote" or "WandererGuildDemote", function()
+	return ns.SecureOver(under, up and "WandererGuildsPromote" or "WandererGuildsDemote", function()
 		local member = ns.CardMember and ns.CardMember()
 		local can = ns.Guild().can
 		if not (member and ((up and can.promote) or (not up and can.demote))) then return nil end
@@ -66,7 +66,7 @@ end
 
 -- A player invited into the guild by the game's own command, the name taken from a field.
 function ns.InviteButton(under, field)
-	return ns.SecureOver(under, "WandererGuildInvite", function()
+	return ns.SecureOver(under, "WandererGuildsInvite", function()
 		local name = field and strtrim(field:GetText() or "") or ""
 		if name == "" or name:find("[%s/]") or not ns.Guild().can.invite or ns.Banned(name) then return nil end
 		return { "macro", "/ginvite " .. name }
@@ -107,7 +107,7 @@ local keys
 function ns.PlaceKey() if keys then keys.Apply() end end
 ns.TakenKeys = function() return keys and keys.Taken() end -- (tests)
 function ns.WatchKeys()
-	keys = Skin.TakeGameKeys({ key = "guildKey", map = { TOGGLEGUILDTAB = "WANDERERGUILD_TOGGLE" }, wanted = function()
+	keys = Skin.TakeGameKeys({ key = "guildKey", map = { TOGGLEGUILDTAB = "WANDERERGUILDS_TOGGLE" }, wanted = function()
 		local settings = ns.Settings()
 		return ns.ready and settings and settings.enabled and settings.takeKey ~= false
 	end })

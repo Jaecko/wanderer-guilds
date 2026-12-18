@@ -133,7 +133,7 @@ local function Build(self)
 	self.game = Skin.SmallButton(self, Skin.GlyphText("move", "label") .. " " .. L.GAME_WINDOW, function() ns.OpenGameSaid() end, L.GAME_WINDOW_TIP)
 	if gameLook and (self.help or self.cog) then self.game:SetPoint("RIGHT", self.help or self.cog, "LEFT", -6, 0)
 	else self.game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
-	ns.GameButton(self.game, "WandererGuildGameOpener")
+	ns.GameButton(self.game, "WandererGuildsGameOpener")
 	self.chips = {
 		online = Chip(L.CHIP_ONLINE_TIP, function() ns.ShowTab("members") end),
 		rank = Chip(L.CHIP_RANK_TIP),
@@ -199,7 +199,7 @@ local function Build(self)
 	self.find = Skin.Button(self, L.FIND_GUILD, function() ns.OpenGameSaid() end, "main")
 	if self.find.Fit then self.find:Fit() end
 	self.find:SetPoint("TOPLEFT", self.none, "BOTTOMLEFT", 0, -14)
-	ns.GameButton(self.find, "WandererGuildGameFind")
+	ns.GameButton(self.find, "WandererGuildsGameFind")
 	self:HookScript("OnShow", function()
 		ns.Ask()
 		ns.AskGameLog()
@@ -219,7 +219,7 @@ local function Lay()
 end
 
 local function Create()
-	Skin.Window({ name = "WandererGuildWindow", kicker = L.KICKER, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
+	Skin.Window({ name = "WandererGuildsWindow", kicker = L.KICKER, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
 		help = L.HELP_TIP, helpPad = L.HELP_TIP_PAD, point = { "TOPLEFT", UIParent, "TOPLEFT", 60, -110 }, save = "guildPos", key = "guild",
 		sounds = { "IG_CHARACTER_INFO_OPEN", "IG_CHARACTER_INFO_CLOSE" },
 		width = WIDTH, height = HEIGHT, minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
@@ -244,10 +244,10 @@ end
 
 -- Init -------------------------------------------------------------------------------------------------------------------
 
-BINDING_HEADER_WANDERERGUILD = "Wanderer Guild"
-BINDING_NAME_WANDERERGUILD_TOGGLE = L.TITLE
+BINDING_HEADER_WANDERERGUILDS = "Wanderer Guilds"
+BINDING_NAME_WANDERERGUILDS_TOGGLE = L.TITLE
 -- (the key does nothing before Init has passed Wanderer's API check)
-function WandererGuild_Toggle() if ns.ready then ns.Toggle() end end
+function WandererGuilds_Toggle() if ns.ready then ns.Toggle() end end
 
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
@@ -296,8 +296,8 @@ function ns.Init()
 			end
 		end,
 	})
-	SLASH_WANDERERGUILD1 = "/wguild"
-	SlashCmdList.WANDERERGUILD = function() ns.Toggle() end
+	SLASH_WANDERERGUILDS1 = "/wguild"
+	SlashCmdList.WANDERERGUILDS = function() ns.Toggle() end
 	ns.Changed.On(function() ns.DrawSoon() if ns.DrawSheet then ns.DrawSheet() end end)
 	ns.InitRoster()
 	ns.InitShare()
@@ -313,7 +313,7 @@ function ns.Init()
 	end)
 	-- For the other addons of the family: a character's main ("Alt of Kaelis"), the members who can come to a place,
 	-- the members page narrowed to it. Nothing when Guild is off.
-	_G.WandererGuild = {
+	_G.WandererGuilds = {
 		MainLine = function(name) return ns.On() and ns.MainLine(name) or nil end,
 		CountFor = function(area) return ns.On() and ns.CountFor(area) or nil end,
 		ShowPlace = function(area) if ns.On() then ns.ShowPlace(area) end end,

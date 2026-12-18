@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- Wanderer Guild: Deutsch.
+-- Wanderer Guilds: Deutsch.
 ns.LOCALES.deDE = {
-	ADDON = "Wanderer Guild",
+	ADDON = "Wanderer Guilds",
 	TITLE = "Gilde",
 	KICKER = "Gilde",
 	NEEDS_WANDERER = "Guild braucht ein neueres Wanderer (1.4.203 oder höher): Aktualisiere es.",
@@ -203,7 +203,7 @@ ns.LOCALES.deDE = {
 	TAB_BANK = "Bank",
 	SECTION_SHARE = "Teilen mit der Gilde",
 	SHARE = "Mit meiner Gilde teilen",
-	SHARE_DESC = "Zwischen Mitgliedern, die Wanderer Guild nutzen, per Addon-Nachrichten (nichts in einem Chat): Du veröffentlichst nur deine eigene Karte, die unten angehakten Teile; du erhältst ihre. Pausiert im Kampf und in Instanzen. Ausgeschaltet wird nichts gesendet und deine Karte wird nicht mehr angeboten.",
+	SHARE_DESC = "Zwischen Mitgliedern, die Wanderer Guilds nutzen, per Addon-Nachrichten (nichts in einem Chat): Du veröffentlichst nur deine eigene Karte, die unten angehakten Teile; du erhältst ihre. Pausiert im Kampf und in Instanzen. Ausgeschaltet wird nichts gesendet und deine Karte wird nicht mehr angeboten.",
 	SHARE_MAIN = "Mein Hauptcharakter und meine Charaktere",
 	SHARE_MAIN_DESC = "Deine Charaktere in dieser Gilde und welcher dein Hauptcharakter ist (wie Wanderers Charakterfenster sie kennt): Die Gilde sieht sie zusammen.",
 	SHARE_GEAR = "Meine Ausrüstung",
@@ -281,7 +281,7 @@ ns.LOCALES.deDE = {
 	SHEET_BUTTON = "Charakterbogen",
 	SHEET_TIP = "Der Bogen des Mitglieds neben diesem Fenster: Charakter, Ausrüstung, Talente, Zugänge, Widerstände, Fertigkeiten und Rufwerte.",
 	SHEET_KICKER = "Charakterbogen",
-	SHEET_NOTHING = "Dieses Mitglied teilt noch nichts (Freigabe von Wanderer Guild, in seinen Einstellungen).",
+	SHEET_NOTHING = "Dieses Mitglied teilt noch nichts (Freigabe von Wanderer Guilds, in seinen Einstellungen).",
 	SHEET_NO_GEAR = "Keine Ausrüstung geteilt.",
 	SECTION_SHEET_PLAY = "Spiel",
 	SHEET_ATTUNED = "Zugang erhalten",
