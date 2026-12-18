@@ -28,11 +28,6 @@ function ns.GameOpener()
 	return rawget(_G, "GuildMicroButton")
 end
 
-local function UseKeyDown()
-	local value = Safe(GetCVar, "ActionButtonUseKeyDown")
-	return value == true or value == 1 or value == "1"
-end
-
 -- Secure buttons over ours (the kit's: Skin.SecureOver, on the window's carrier) -------------------------------------
 
 local function Window() return ns.Window and ns.Window() end
