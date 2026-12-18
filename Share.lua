@@ -20,6 +20,7 @@ local CHUNK = 230 -- letters of a message's piece
 local EVERY = 1.2 -- seconds between two pieces
 local BURST = 3 -- pieces at once before waiting
 local HELLO_AGAIN = 300 -- seconds between two hellos at most
+local HELLO_LEAST = 120 -- seconds between two hellos at least (unless asked by the player)
 local ANSWER_AGAIN = 60 -- seconds before answering the same member again
 local CARD_VERSION = 1
 
@@ -90,6 +91,10 @@ local function Encode(card)
 	end
 	Add("p", card.recipes and Join(card.recipes))
 	Add("s", card.spec)
+	Add("x", card.race and card.sex and (card.race .. "," .. card.sex))
+	Add("f", card.reps)
+	Add("u", card.skills)
+	Add("z", card.resist)
 	return Join(fields, "~")
 end
 
@@ -131,6 +136,15 @@ local function Decode(text)
 	if card.p then out.recipes = Numbers(card.p) end
 	-- (talents: "Branch:points;Branch:points", the branches named in the sender's language)
 	if card.s and card.s:match("^[^~^]+$") then out.spec = card.s end
+	-- (the character sheet: race and sex for a model, reputations "faction:standing", skills "name:rank:most",
+	-- resistances "fire,nature,frost,shadow,arcane")
+	if card.x then
+		local race, sex = card.x:match("^(%d+),(%d)$")
+		out.race, out.sex = tonumber(race), tonumber(sex)
+	end
+	if card.f and card.f:match("^[%d:,]+$") then out.reps = card.f end
+	if card.u and card.u:match("^[^~^]+$") then out.skills = card.u end
+	if card.z and card.z:match("^[%d,]+$") then out.resist = card.z end
 	if out.roles and not out.roles:match("^[THD]*$") then out.roles = nil end
 	return out
 end
@@ -183,6 +197,68 @@ local function Spec()
 	return words[1] and Join(words, ";") or nil
 end
 
+-- Who you are on the sheet: race (its number) and sex.
+local function RaceSex()
+	local _, _, race = Safe(UnitRace, "player")
+	return tonumber(Clean(race)), tonumber(Clean(Safe(UnitSex, "player")))
+end
+
+-- Your reputations: "faction:standing" (standing 1 hated to 8 exalted), every faction you know, headers left out.
+local function Reputations()
+	local out = {}
+	local reputation = rawget(_G, "C_Reputation")
+	if reputation and reputation.GetNumFactions and reputation.GetFactionDataByIndex then
+		for index = 1, tonumber(Clean(Safe(reputation.GetNumFactions))) or 0 do
+			local data = Safe(reputation.GetFactionDataByIndex, index)
+			if type(data) == "table" and not Clean(data.isHeader) then
+				local id, standing = tonumber(Clean(data.factionID)), tonumber(Clean(data.reaction))
+				if id and standing then out[#out + 1] = id .. ":" .. standing end
+			end
+		end
+	elseif rawget(_G, "GetNumFactions") then
+		for index = 1, tonumber(Clean(Safe(_G.GetNumFactions))) or 0 do
+			local _, _, standing, _, _, _, _, _, header, _, _, _, _, id = Safe(_G.GetFactionInfo, index)
+			id, standing = tonumber(Clean(id)), tonumber(Clean(standing))
+			if id and standing and not Clean(header) then out[#out + 1] = id .. ":" .. standing end
+		end
+	end
+	return out[1] and Join(out) or nil
+end
+
+-- Your skills: trades and weapons, "name:rank:most" (names in your language), headers left out.
+local function Skills()
+	local out = {}
+	local function Add(name, header, rank, most)
+		name, rank, most = Clean(name), tonumber(Clean(rank)), tonumber(Clean(most))
+		if type(name) == "string" and not Clean(header) and rank and most and most > 1 then
+			out[#out + 1] = name:gsub("[~^:;,|]", " ") .. ":" .. rank .. ":" .. most
+		end
+	end
+	local skills = rawget(_G, "C_SkillInfo")
+	if skills and skills.GetNumSkillLines and skills.GetSkillLineInfo then
+		for index = 1, tonumber(Clean(Safe(skills.GetNumSkillLines))) or 0 do
+			local info = Safe(skills.GetSkillLineInfo, index)
+			if type(info) == "table" then Add(info.name, info.isHeader, info.rank, info.maxRank) end
+		end
+	else
+		for index = 1, tonumber(Clean(Safe(rawget(_G, "GetNumSkillLines")))) or 0 do
+			local name, header, _, rank, _, _, most = Safe(_G.GetSkillLineInfo, index)
+			Add(name, header, rank, most)
+		end
+	end
+	return out[1] and Join(out, ";") or nil
+end
+
+-- Your resistances (fire, nature, frost, shadow, arcane).
+local function Resistances()
+	local out = {}
+	for _, school in ipairs({ 2, 3, 4, 5, 6 }) do
+		local _, total = Safe(rawget(_G, "UnitResistance"), "player", school)
+		out[#out + 1] = tonumber(Clean(total)) or 0
+	end
+	return Join(out)
+end
+
 local function Keys()
 	local keys, att = {}, {}
 	for _, id in ipairs(ns.KEYS) do
@@ -212,7 +288,14 @@ function ns.MyCard()
 		card.raid = settings.raid and true or false
 		if card.raid and type(settings.grid) == "string" then card.grid = settings.grid end
 	end
-	if Part("shareGear") then card.gear, card.ilvl = Gear() end
+	if Part("shareGear") then
+		card.gear, card.ilvl = Gear()
+		card.race, card.sex = RaceSex()
+		card.resist = Resistances()
+	end
+	if Part("shareSheet") then
+		card.reps, card.skills = Reputations(), Skills()
+	end
 	if Part("shareKeys") then card.keys, card.att = Keys() end
 	if Part("shareQuests") then card.quests = Family("WandererQuests", "DungeonQuests") end
 	if Part("shareRecipes") then card.recipes = Family("WandererProfessions", "KnownRecipes") end
@@ -262,7 +345,7 @@ ns.ShareQueue = function() return queue end -- (tests)
 
 -- Talking ----------------------------------------------------------------------------------------------------------------
 
-local helloAt, helloSaid, answered, asked = 0, nil, {}, {}
+local helloAt, helloSaid, helloLater, answered, asked = 0, nil, false, {}, {}
 
 -- "Here is the date of my card (and of the bank I saw)": when it changed, else not more than every five minutes.
 function ns.Hello(force)
@@ -272,6 +355,14 @@ function ns.Hello(force)
 	local myBank = Part("shareBank") and bank and bank.by == ns.MyFull() and bank.t or 0
 	local said = stamp .. ":" .. myBank
 	if not force and said == helloSaid and Now() - helloAt < HELLO_AGAIN then return end
+	-- (a card that changes often, a weapon skill rising: said at most every two minutes)
+	if not force and Now() - helloAt < HELLO_LEAST then
+		if not helloLater then
+			helloLater = true
+			C_Timer.After(HELLO_LEAST - (Now() - helloAt) + 1, function() helloLater = false ns.Hello() end)
+		end
+		return
+	end
 	helloAt, helloSaid = Now(), said
 	Send("H", stamp .. ":" .. myBank, "GUILD")
 end
@@ -508,6 +599,7 @@ function ns.InitShare()
 	helloSoon = U.Debounce(30, function() ns.Hello() end)
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "CHAT_MSG_ADDON", "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "QUEST_LOG_UPDATE", "TRAIT_CONFIG_UPDATED",
+		"UPDATE_FACTION", "SKILL_LINES_CHANGED",
 		"GUILDBANKBAGSLOTS_CHANGED" }) do pcall(events.RegisterEvent, events, event) end
 	local readBank = U.Debounce(2, function() ns.ReadBank() end)
 	events:SetScript("OnEvent", function(_, event, ...)

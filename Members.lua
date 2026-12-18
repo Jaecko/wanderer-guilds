@@ -415,6 +415,7 @@ local function BuildCard(parent)
 	card.invite = Skin.SmallButton(card, L.INVITE, function() ns.InviteToGroup(Current()) end, nil, 24)
 	card.note = Skin.SmallButton(card, L.MY_NOTE_BUTTON, function() ns.AskMyNote(Current()) end, nil, 24)
 	card.mainLink = Skin.SmallButton(card, L.MAIN_BUTTON, function() ns.AskMain(Current()) end, L.MAIN_TIP, 24)
+	card.sheet = Skin.SmallButton(card, L.SHEET_BUTTON, function() local member = Current() if member then ns.OpenSheet(member.full) end end, L.SHEET_TIP, 24)
 	card.editPublic = Skin.SmallButton(card, L.EDIT_PUBLIC, function() ns.AskGuildNote(Current(), true) end, L.EDIT_NOTE_TIP, 24)
 	card.editOfficer = Skin.SmallButton(card, L.EDIT_OFFICER, function() ns.AskGuildNote(Current(), false) end, L.EDIT_NOTE_TIP, 24)
 	-- (by the game's own commands, on a secure button laid over ours: Game.lua)
@@ -428,7 +429,7 @@ local function BuildCard(parent)
 	card.empty:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
 	card.empty:SetJustifyH("LEFT")
 	card.empty:SetText(L.CARD_EMPTY)
-	for _, button in ipairs({ card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game }) do
+	for _, button in ipairs({ card.sheet, card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game }) do
 		if button.Fit then button:Fit() end
 	end
 end
@@ -515,7 +516,7 @@ local function DrawCard()
 	local shown = member ~= nil
 	card.empty:SetShown(not shown)
 	card.empty:SetWidth(width)
-	for _, piece in ipairs({ card.name, card.sub, card.notesTitle, card.guildTitle, card.whisper, card.invite, card.note, card.mainLink }) do piece:SetShown(shown) end
+	for _, piece in ipairs({ card.name, card.sub, card.notesTitle, card.guildTitle, card.sheet, card.whisper, card.invite, card.note, card.mainLink }) do piece:SetShown(shown) end
 	for _, box in pairs(card.boxes) do box:SetShown(shown) end
 	for _, line in pairs(card.lines) do line:SetShown(shown) end
 	card.sharedTitle:SetShown(false)
@@ -544,7 +545,7 @@ local function DrawCard()
 	-- (what stays the game's: removing a member, and the notes once the game refused them to us)
 	card.game:SetShown(can.remove or ((can.editPublic or can.editOfficer) and ns.NotesRefused()))
 	local y = -(card.name:GetStringHeight() + card.sub:GetStringHeight() + 14)
-	local used = Skin.Flow(card, { card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game },
+	local used = Skin.Flow(card, { card.sheet, card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game },
 		0, -y, width, 6, 6)
 	y = y - used - 14
 	-- Notes: each box as tall as its words.
@@ -624,6 +625,7 @@ local function Clicked(entry, mouse)
 	if mouse == "RightButton" then
 		return U.Menu(list, function(_, root)
 			root:CreateTitle(member.name)
+			root:CreateButton(L.SHEET_BUTTON, function() ns.OpenSheet(member.full) end)
 			if member.online then
 				root:CreateButton(L.WHISPER, function() ns.Whisper(member) end)
 				root:CreateButton(L.INVITE, function() ns.InviteToGroup(member) end)

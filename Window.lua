@@ -254,7 +254,7 @@ function WandererGuild_Toggle() if ns.ready then ns.Toggle() end end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 31: Skin.Window, ChangeEverywhere, the pad marks)
-	if (W.API or 1) < 32 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 33 then return W.Print(L.NEEDS_WANDERER) end
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",
@@ -264,7 +264,7 @@ function ns.Init()
 		news = L.NEWS_LINES,
 		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30, promoteDays = 14,
 			-- (sharing with the guild: off until the player turns it on; then each part, all on; raids off)
-			share = false, shareMain = true, shareGear = true, shareKeys = true, shareQuests = true, shareRecipes = true, shareBank = true,
+			share = false, shareMain = true, shareGear = true, shareSheet = true, shareKeys = true, shareQuests = true, shareRecipes = true, shareBank = true,
 			raid = false, roles = "" },
 		launcher = {
 			label = L.TITLE,
@@ -292,7 +292,7 @@ function ns.Init()
 			local share = o.Checkbox("guild", "share", L.SHARE, L.SHARE_DESC, function() ns.Hello(true) ns.DrawSoon() end)
 			o.Under(share, enabled, on)
 			local sharing = on and o.IsOn("guild", "share")
-			for _, part in ipairs({ "shareMain", "shareGear", "shareKeys", "shareQuests", "shareRecipes", "shareBank" }) do
+			for _, part in ipairs({ "shareMain", "shareGear", "shareSheet", "shareKeys", "shareQuests", "shareRecipes", "shareBank" }) do
 				local key = part:upper():gsub("SHARE", "SHARE_")
 				o.Under(o.Checkbox("guild", part, L[key], L[key .. "_DESC"], function() ns.CardChanged() end), share, sharing)
 			end
@@ -300,7 +300,7 @@ function ns.Init()
 	})
 	SLASH_WANDERERGUILD1 = "/wguild"
 	SlashCmdList.WANDERERGUILD = function() ns.Toggle() end
-	ns.Changed.On(function() ns.DrawSoon() end)
+	ns.Changed.On(function() ns.DrawSoon() if ns.DrawSheet then ns.DrawSheet() end end)
 	ns.InitRoster()
 	ns.InitShare()
 	local gameLog = CreateFrame("Frame")
@@ -322,6 +322,13 @@ function ns.Init()
 		CountBetween = function(low, high) return ns.On() and ns.CountBetween(low, high) or nil end,
 		-- (the members who know a recipe, by its spell id; who has quests in a dungeon, by its name)
 		Crafters = function(spell) return ns.On() and ns.Crafters(spell) or {} end,
+		-- (the piece a member who shares their gear wears there: "item:..." or nil; Wanderer Adventures' loot page)
+		GearOf = function(name, slot)
+			local member = ns.On() and ns.Member(name)
+			local card = member and ns.Card(member.full)
+			local item = card and card.gear and card.gear[slot]
+			return item and ("item:" .. item) or nil
+		end,
 		QuestCountByName = function(name) return ns.On() and ns.QuestCountByName(name) or 0 end,
 		ShowLevels = function(low, high) if ns.On() then ns.ShowLevels(low, high) end end,
 	}
