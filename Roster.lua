@@ -216,8 +216,17 @@ function ns.Where(member)
 	end
 	if not member.hours then return ns.L.SEEN_UNKNOWN, nil end
 	local tone = member.hours >= 24 * 30 and "bad" or member.hours >= 24 * 7 and "warn" or nil
-	if member.hours < 1 then return ns.L.SEEN_JUST, tone end
-	return U.AgoWords(member.hours * 3600), tone
+	local when = member.hours < 1 and ns.L.SEEN_JUST or U.AgoWords(member.hours * 3600)
+	-- (the zone the game kept from their last visit, when it says one)
+	if member.zone ~= "" then when = ns.L.SEEN_WHERE:format(when, member.zone) end
+	return when, tone
+end
+
+-- "Alt of Kaelis" for a character of the guild linked to its main, else nil (for the other addons of the family).
+function ns.MainLine(name)
+	local member = ns.Member(name)
+	local main = member and member.main
+	return main and ns.L.ALT_OF:format(main.name) or nil
 end
 
 -- How long the player behind a character was last seen: the most recent of its characters (0: one online).
@@ -236,6 +245,7 @@ function ns.InitRoster()
 	local readSoon = U.Debounce(0.5, function()
 		local complete = ns.Read()
 		if ns.Compare then ns.Compare(complete) end
+		if complete and ns.SampleHours then ns.SampleHours(ns.Guild().online) end
 	end)
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_RANKS_UPDATE", "GUILD_MOTD" }) do

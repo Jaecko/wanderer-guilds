@@ -202,6 +202,7 @@ local function Build(self)
 		ns.Ask()
 		ns.AskGameLog()
 		ns.ShowTab(current)
+		ns.SyncOverlays()
 	end)
 	self:HookScript("OnHide", function()
 		ns.VisitDone()
@@ -219,11 +220,13 @@ end
 
 local function Create()
 	Skin.Window({ name = "WandererGuildWindow", kicker = L.KICKER, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
-		help = L.HELP_TIP, point = { "TOPLEFT", UIParent, "TOPLEFT", 60, -110 }, save = "guildPos", key = "guild",
+		help = L.HELP_TIP, helpPad = L.HELP_TIP_PAD, point = { "TOPLEFT", UIParent, "TOPLEFT", 60, -110 }, save = "guildPos", key = "guild",
 		sounds = { "IG_CHARACTER_INFO_OPEN", "IG_CHARACTER_INFO_CLOSE" },
 		width = WIDTH, height = HEIGHT, minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
 		Build = Build,
 		Layout = Lay,
+		-- (the secure buttons over ours stand on a carrier of their own: the controller reaches them there)
+		pad = { outside = function() return { ns.Carrier() } end },
 	})
 end
 
@@ -259,7 +262,7 @@ function ns.Init()
 		slash = "/wguild",
 		title = L.ADDON,
 		news = L.NEWS_LINES,
-		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30 },
+		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30, promoteDays = 14 },
 		launcher = {
 			label = L.TITLE,
 			open = function() ns.Toggle() end,
@@ -290,6 +293,22 @@ function ns.Init()
 	local gameLog = CreateFrame("Frame")
 	pcall(gameLog.RegisterEvent, gameLog, "GUILD_EVENT_LOG_UPDATE")
 	gameLog:SetScript("OnEvent", function() ns.ReadGameLog() end)
+	-- (one of your blacklist whispering you: said)
+	local whispers = CreateFrame("Frame")
+	pcall(whispers.RegisterEvent, whispers, "CHAT_MSG_WHISPER")
+	whispers:SetScript("OnEvent", function(_, _, _, sender)
+		sender = U.Clean(sender)
+		if ns.On() and type(sender) == "string" then ns.BannedSeen(sender, "BANNED_WHISPER") end
+	end)
+	-- For the other addons of the family: a character's main ("Alt of Kaelis"), the members who can come to a place,
+	-- the members page narrowed to it. Nothing when Guild is off.
+	_G.WandererGuild = {
+		MainLine = function(name) return ns.On() and ns.MainLine(name) or nil end,
+		CountFor = function(area) return ns.On() and ns.CountFor(area) or nil end,
+		ShowPlace = function(area) if ns.On() then ns.ShowPlace(area) end end,
+		CountBetween = function(low, high) return ns.On() and ns.CountBetween(low, high) or nil end,
+		ShowLevels = function(low, high) if ns.On() then ns.ShowLevels(low, high) end end,
+	}
 	ns.WatchGameWindow()
 	ns.ready = true
 	ns.WatchKeys()

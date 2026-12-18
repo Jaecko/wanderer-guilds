@@ -15,7 +15,7 @@ local Skin = W and W.Skin
 local Safe, Clean = U and U.Safe, U and U.Clean
 
 local logPage, logList, kindBox
-local guildPage, officersPage, idleList, idleBox
+local guildPage, officersPage, idleList
 local kindChosen = ""
 
 -- Web addresses -------------------------------------------------------------------------------------------------------
@@ -163,6 +163,24 @@ local function Counts()
 	return players, online, byRank, onlineByRank
 end
 
+-- The crafters Wanderer Professions found in the guild this session: "Recipe: names" lines; nil without Professions.
+local function Crafters()
+	local professions = rawget(_G, "WandererProfessions")
+	if type(professions) ~= "table" or type(professions.GuildAnswers) ~= "function" then return nil end
+	local lines = {}
+	for spell, names in pairs(professions.GuildAnswers() or {}) do
+		local who = {}
+		for name in pairs(names) do who[#who + 1] = name end
+		if who[1] then
+			table.sort(who)
+			local spellName = C_Spell and C_Spell.GetSpellName and Clean(Safe(C_Spell.GetSpellName, spell)) or tostring(spell)
+			lines[#lines + 1] = Skin.Colorize(spellName or tostring(spell), "gold") .. " : " .. table.concat(who, ", ")
+		end
+	end
+	table.sort(lines)
+	return lines[1] and table.concat(lines, "\n") or Skin.Colorize(L.CRAFTERS_NONE, "muted")
+end
+
 local function DrawGuild()
 	if not guildPage then return end
 	local guild = ns.Guild()
@@ -186,6 +204,18 @@ local function DrawGuild()
 	left.edit:SetShown(guild.can.motd or guild.can.info)
 	left.edit:ClearAllPoints()
 	left.edit:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
+	if left.edit:IsShown() then y = y + left.edit:GetHeight() + 12 end
+	-- The guild's crafters found with Wanderer Professions this session (its "Guild?" on a recipe).
+	local crafters = Crafters()
+	left.crafters:SetShown(crafters ~= nil)
+	if crafters then
+		left.crafters.text:SetWidth(half - 16)
+		left.crafters.text:SetText(crafters)
+		local tall = 6 + left.crafters.label:GetStringHeight() + 3 + left.crafters.text:GetStringHeight() + 8
+		left.crafters:ClearAllPoints()
+		left.crafters:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
+		left.crafters:SetSize(half, tall)
+	end
 	-- Right: counted, ranks, events.
 	local players, online, byRank, onlineByRank = Counts()
 	local lines = {}
@@ -207,11 +237,34 @@ local function DrawGuild()
 	else
 		lines[#lines + 1] = Skin.Colorize(L.NO_EVENTS, "muted")
 	end
-	right.text:SetWidth(width - half - 20 - 16)
+	-- The guild's hours, as seen while you played.
+	local hours, best, most = ns.Hours()
+	lines[#lines + 1] = ""
+	lines[#lines + 1] = Skin.Colorize(U.Upper(L.SECTION_HOURS), "kicker")
+	lines[#lines + 1] = best and L.HOURS_BEST:format(best, math.floor(most + 0.5)) or Skin.Colorize(L.HOURS_NONE, "muted")
+	local inner = width - half - 20 - 16
+	right.text:SetWidth(inner)
 	right.text:SetText(table.concat(lines, "\n"))
+	local textHeight = right.text:GetStringHeight()
+	-- (a small bar for each hour of the day, the busiest the tallest; 0 h, 6 h, 12 h, 18 h written under)
+	local barWidth = math.max(3, math.floor((inner - 23 * 2) / 24))
+	for hour = 0, 23 do
+		local bar = right.bars[hour + 1]
+		local value = hours[hour]
+		bar:SetShown(best ~= nil)
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", right, "TOPLEFT", 8 + hour * (barWidth + 2), -(8 + textHeight + 10 + 40))
+		bar:SetSize(barWidth, math.max(1, value and most and most > 0 and math.floor(40 * value / most) or 1))
+		bar:SetColorTexture(Skin.RGB(hour == best and "gold" or "label", value and 0.85 or 0.2))
+	end
+	for index, label in ipairs(right.hourLabels) do
+		label:SetShown(best ~= nil)
+		label:ClearAllPoints()
+		label:SetPoint("TOPLEFT", right, "TOPLEFT", 8 + (index - 1) * 6 * (barWidth + 2), -(8 + textHeight + 10 + 40 + 3))
+	end
 	right:ClearAllPoints()
 	right:SetPoint("TOPLEFT", guildPage, "TOPLEFT", half + 20, 0)
-	right:SetSize(width - half - 20, right.text:GetStringHeight() + 30)
+	right:SetSize(width - half - 20, textHeight + 30 + (best and 62 or 0))
 end
 
 local function TextBox(parent, label, copyOf)
@@ -242,15 +295,37 @@ local function BuildGuild(page)
 	page.right.text:SetJustifyH("LEFT")
 	page.right.text:SetJustifyV("TOP")
 	page.right.text:SetPoint("TOPLEFT", page.right, "TOPLEFT", 8, -8)
+	page.right.bars, page.right.hourLabels = {}, {}
+	for hour = 1, 24 do page.right.bars[hour] = page.right:CreateTexture(nil, "ARTWORK") end
+	for index, hour in ipairs({ 0, 6, 12, 18 }) do
+		local label = Skin.Text(page.right, "GameTooltipTextSmall", "muted")
+		label:SetText(L.HOUR_SHORT:format(hour))
+		page.right.hourLabels[index] = label
+	end
+	page.left.crafters = Skin.Panel(page)
+	page.left.crafters.label = Skin.Caps(page.left.crafters, L.SECTION_CRAFTERS, "kicker")
+	page.left.crafters.label:SetPoint("TOPLEFT", page.left.crafters, "TOPLEFT", 8, -6)
+	page.left.crafters.text = Skin.Text(page.left.crafters, "GameTooltipText", "text")
+	page.left.crafters.text:SetJustifyH("LEFT")
+	page.left.crafters.text:SetPoint("TOPLEFT", page.left.crafters.label, "BOTTOMLEFT", 0, -3)
+	Skin.Tooltip(page.left.crafters, L.CRAFTERS_TIP)
 	function page:Fit() DrawGuild() end
 end
 
 -- Officers -------------------------------------------------------------------------------------------------------------
+-- One list at a time, chosen in a menu: the players away (all their characters counted together), those waiting at the
+-- lowest rank since they arrived (as Wanderer saw it), your blacklist. Each can be copied as text. Nothing is done on
+-- its own: a click opens the member's card, ranks and departures stay your choice.
 
-local function IdleDays()
+local mode = "idle"
+local officerEntries = {}
+
+local function Days(key, default)
 	local settings = ns.Settings()
-	return tonumber(settings and settings.idleDays) or 30
+	return tonumber(settings and settings[key]) or default
 end
+local function IdleDays() return Days("idleDays", 30) end
+local function PromoteDays() return Days("promoteDays", 14) end
 
 -- The players gone for at least that long: each main once, with its characters and its most recent sight.
 function ns.Idle(days)
@@ -269,70 +344,153 @@ function ns.Idle(days)
 	return out
 end
 
-local idleEntries = {}
+-- Those at the lowest rank who arrived at least that many days ago (an arrival Wanderer saw: the others are not known).
+function ns.ToPromote(days)
+	local lowest = -1
+	for at in pairs(ns.Guild().ranks) do lowest = math.max(lowest, at) end
+	local out, known = {}, ns.GuildData().known
+	local limit = (time and time() or 0) - (days or PromoteDays()) * 86400
+	for _, member in ipairs(ns.Members()) do
+		local seen = known[member.full]
+		if member.rankIndex == lowest and lowest > 0 and seen and seen.joined and seen.joined <= limit then
+			out[#out + 1] = { member = member, joined = seen.joined }
+		end
+	end
+	table.sort(out, function(a, b) return a.joined < b.joined end)
+	return out
+end
+
+local function Gather()
+	if mode == "promote" then return ns.ToPromote() end
+	if mode == "banned" then
+		local out = {}
+		for _, item in ipairs(ns.BannedList()) do out[#out + 1] = { banned = item } end
+		return out
+	end
+	return ns.Idle()
+end
+
+local function Count()
+	if mode == "promote" then return L.PROMOTE_COUNT:format(#officerEntries, PromoteDays()) end
+	if mode == "banned" then return U.Plural(#officerEntries, L.BANNED_COUNT_ONE, L.BANNED_COUNT) end
+	return L.IDLE_COUNT:format(#officerEntries, IdleDays())
+end
+
 local function DrawOfficers()
 	if not idleList then return end
-	idleEntries = ns.Idle()
-	local offset = idleList:Clamp(#idleEntries)
+	officerEntries = Gather()
+	local offset = idleList:Clamp(#officerEntries)
+	local now = time and time() or 0
 	for index, row in ipairs(idleList.rows) do
-		local item = idleEntries[offset + index]
-		if item then
+		local item = officerEntries[offset + index]
+		if item and item.banned then
+			local banned = item.banned
+			row:Fill({ name = banned.name, color = Skin.COLORS.bad, banned = banned, tip = { banned.name, { banned.reason ~= "" and banned.reason or L.NO_REASON, Skin.RGB("soft") },
+				{ L.BANNED_ROW_KEYS, Skin.RGB("muted") } } }, false,
+				{ seen = Skin.Colorize(U.AgoWords(math.max(60, now - (banned.t or now))), "muted"), rank = Skin.Colorize(banned.reason, "label") })
+		elseif item then
 			local member = item.member
 			local chars = 1 + #(member.alts or {})
 			local r, g, b = U.ClassColor(member.class)
+			local when = item.hours and Skin.Colorize(U.AgoWords(item.hours * 3600), item.hours >= 24 * 60 and "bad" or "warn")
+				or Skin.Colorize(U.AgoWords(math.max(60, now - item.joined)), "soft")
 			row:Fill({ name = member.name, color = r and { r, g, b } or nil, member = member, tip = { member.name, { member.note, Skin.RGB("soft") } } }, false,
-				{ seen = Skin.Colorize(U.AgoWords(item.hours * 3600), item.hours >= 24 * 60 and "bad" or "warn"), rank = Skin.Colorize(member.rank, "label") },
-				chars > 1 and L.CHARS_COUNT:format(chars) or nil, "grey")
+				{ seen = when, rank = Skin.Colorize(member.rank, "label") }, chars > 1 and L.CHARS_COUNT:format(chars) or nil, "grey")
 		else
 			row:Fill(nil)
 		end
 	end
-	idleList.empty:SetText(L.IDLE_NONE:format(IdleDays()))
-	idleList.empty:SetShown(idleEntries[1] == nil)
+	local Caps = (Skin.GameWindows and Skin.GameWindows()) and tostring or U.Upper
+	idleList.titles[1]:SetText(Caps(mode == "promote" and L.COL_ARRIVED or mode == "banned" and L.COL_ADDED or L.COL_SEEN))
+	idleList.titles[2]:SetText(Caps(mode == "banned" and L.COL_REASON or L.COL_RANK))
+	idleList.empty:SetText(mode == "promote" and L.PROMOTE_NONE:format(PromoteDays()) or mode == "banned" and L.BANNED_NONE or L.IDLE_NONE:format(IdleDays()))
+	idleList.empty:SetShown(officerEntries[1] == nil)
 	local page = officersPage
-	page.count:SetText(L.IDLE_COUNT:format(#idleEntries, IdleDays()))
+	page.count:SetText(Count())
+	page.days:SetShown(mode ~= "banned")
 	local can = ns.Guild().can
 	page.inviteTitle:SetShown(can.invite)
 	page.inviteField:SetShown(can.invite)
 	page.invite:SetShown(can.invite)
+	page.hint:SetText(mode == "banned" and L.BANNED_HINT or L.OFFICERS_HINT)
+end
+
+-- The list shown, as lines to paste.
+local function CopyOfficers()
+	local lines = {}
+	for _, item in ipairs(officerEntries) do
+		if item.banned then
+			lines[#lines + 1] = item.banned.name .. "\t" .. (item.banned.reason or "")
+		else
+			local member = item.member
+			lines[#lines + 1] = table.concat({ member.name, member.level, member.className, member.rank,
+				item.hours and U.AgoWords(item.hours * 3600) or (date and date(L.DATE_FORMAT, item.joined) or ""), 1 + #(member.alts or {}) }, "\t")
+		end
+	end
+	Skin.ShowCopy(L.COPY_LIST_PROMPT:format(#lines), table.concat(lines, "\n"))
+end
+
+-- A player added to the blacklist: a name, then your reason.
+function ns.AskBan(name)
+	local function Reason(who)
+		who = strtrim(who or "")
+		if who == "" then return end
+		Skin.AskText(L.BAN_REASON_ASK:format(ns.Short(who)), "", function(reason) ns.Ban(who, reason) end, 120, true)
+	end
+	if name then return Reason(name) end
+	Skin.AskText(L.BAN_NAME_ASK, "", Reason, 48)
 end
 
 local function BuildOfficers(page)
 	officersPage = page
-	page.title = Skin.Caps(page, L.SECTION_IDLE, "kicker")
-	page.title:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-	idleBox = Skin.Dropdown(page, function()
-		local choices = {}
-		for _, days in ipairs({ 14, 30, 60, 90 }) do choices[#choices + 1] = { id = days, label = L.IDLE_DAYS:format(days) } end
-		return choices
-	end, IdleDays, function(id)
-		W.ChangeEverywhere(function() if ns.Settings() then ns.Settings().idleDays = id end end)
+	page.mode = Skin.Dropdown(page, function()
+		return { { id = "idle", label = L.MODE_IDLE }, { id = "promote", label = L.MODE_PROMOTE }, { id = "banned", label = L.MODE_BANNED } }
+	end, function() return mode end, function(id)
+		mode = id
+		idleList.offset = 0
 		DrawOfficers()
-	end, L.IDLE_DAYS:format(30), 130, 180)
-	idleBox:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -8)
+	end, L.MODE_IDLE, 170, 240)
+	page.mode:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+	page.days = Skin.Dropdown(page, function()
+		local choices = {}
+		for _, days in ipairs(mode == "promote" and { 7, 14, 30, 60 } or { 14, 30, 60, 90 }) do choices[#choices + 1] = { id = days, label = L.IDLE_DAYS:format(days) } end
+		return choices
+	end, function() return mode == "promote" and PromoteDays() or IdleDays() end, function(id)
+		local key = mode == "promote" and "promoteDays" or "idleDays"
+		W.ChangeEverywhere(function() if ns.Settings() then ns.Settings()[key] = id end end)
+		DrawOfficers()
+	end, L.IDLE_DAYS:format(30), 150, 200)
+	page.days:SetPoint("LEFT", page.mode, "RIGHT", 8, 0)
 	page.count = Skin.Text(page, "GameTooltipTextSmall", "muted")
-	page.count:SetPoint("LEFT", idleBox, "RIGHT", 12, 0)
+	page.count:SetPoint("TOPLEFT", page.mode, "BOTTOMLEFT", 2, -8)
 	idleList = Skin.Table(page, {
 		width = 480, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER,
-		columns = { { key = "seen", title = L.COL_SEEN, width = 120 }, { key = "rank", title = L.COL_RANK, width = 92, drop = 1 } },
-		onClick = function(entry) if entry.member then ns.Choose(entry.member.full) end end,
+		columns = { { key = "seen", title = L.COL_SEEN, width = 120 }, { key = "rank", title = L.COL_RANK, width = 110, drop = 1 } },
+		onClick = function(entry, mouse)
+			if entry.banned then
+				return Skin.Ask(L.UNBAN_ASK:format(entry.banned.name), function() ns.Unban(entry.banned.name) end)
+			end
+			if entry.member then ns.Choose(entry.member.full) end
+		end,
 		onDraw = DrawOfficers,
 	})
-	idleList:SetPoint("TOPLEFT", idleBox, "BOTTOMLEFT", 0, -12)
+	idleList:SetPoint("TOPLEFT", page.count, "BOTTOMLEFT", -2, -10)
+	page.copy = Skin.SmallButton(page, L.COPY_LIST, CopyOfficers, L.COPY_LIST_TIP, 20)
+	page.copy:SetPoint("TOPRIGHT", idleList, "BOTTOMRIGHT", 0, -2)
 	-- Inviting into the guild (the game's own command, on a secure button: Game.lua).
 	page.inviteTitle = Skin.Caps(page, L.SECTION_INVITE, "kicker")
 	page.inviteField = Skin.CreateInput(page, nil, 48, { hint = L.INVITE_HINT })
-	page.invite = Skin.Button(page, L.INVITE_GUILD, function() ns.SecureSaid() end, "main")
+	page.invite = Skin.Button(page, L.INVITE_GUILD, function() ns.InviteSaid(page.inviteField) end, "main")
 	Skin.Tooltip(page.invite, L.INVITE_GUILD_TIP)
 	if page.invite.Fit then page.invite:Fit() end
 	ns.InviteButton(page.invite, page.inviteField)
+	page.ban = Skin.SmallButton(page, L.BAN_ADD, function() ns.AskBan() end, L.BAN_ADD_TIP, 24)
 	page.hint = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	page.hint:SetJustifyH("LEFT")
-	page.hint:SetText(L.OFFICERS_HINT)
 	function page:Fit()
 		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
 		local listWidth = math.floor(width * 0.6)
-		idleList:Resize(listWidth, height - 18 - 8 - 24 - 12)
+		idleList:Resize(listWidth, height - 24 - 8 - 14 - 10 - 26)
 		local x = listWidth + 20
 		local side = width - x
 		page.inviteTitle:ClearAllPoints()
@@ -342,12 +500,15 @@ local function BuildOfficers(page)
 		page.inviteField:SetWidth(side)
 		page.invite:ClearAllPoints()
 		page.invite:SetPoint("TOPLEFT", page.inviteField, "BOTTOMLEFT", 0, -8)
+		page.ban:ClearAllPoints()
+		page.ban:SetPoint("TOPLEFT", page.invite, "BOTTOMLEFT", 0, -16)
 		page.hint:ClearAllPoints()
-		page.hint:SetPoint("TOPLEFT", page.invite, "BOTTOMLEFT", 0, -16)
+		page.hint:SetPoint("TOPLEFT", page.ban, "BOTTOMLEFT", 0, -14)
 		page.hint:SetWidth(side)
 		DrawOfficers()
 	end
 end
+function ns.OfficersMode(name) mode = name if officersPage then DrawOfficers() end end -- (tests, the layout scenes)
 
 -- Init -------------------------------------------------------------------------------------------------------------------
 

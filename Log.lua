@@ -35,14 +35,14 @@ function ns.Character()
 end
 
 -- This guild's own record: { log, known, gone, mains }; an empty one when not in a guild (never kept).
-local empty = { log = {}, known = {}, gone = {}, mains = {} }
+local empty = { log = {}, known = {}, gone = {}, mains = {}, banned = {}, hours = {} }
 function ns.GuildData()
 	local key = ns.Guild().key
 	if not key then return empty end
 	local guilds = Account().guilds
 	local data = type(guilds[key]) == "table" and guilds[key] or {}
 	guilds[key] = data
-	for _, field in ipairs({ "log", "known", "gone", "mains" }) do data[field] = type(data[field]) == "table" and data[field] or {} end
+	for _, field in ipairs({ "log", "known", "gone", "mains", "banned", "hours" }) do data[field] = type(data[field]) == "table" and data[field] or {} end
 	return data
 end
 
@@ -103,7 +103,10 @@ function ns.Compare(complete)
 		local was = known[full]
 		if not was then
 			known[full] = { rank = member.rankIndex, level = member.level, class = member.class, joined = not first and now or nil }
-			if not first and not Near("join", full, now) then Add({ kind = "join", who = full, class = member.class }) end
+			if not first and not Near("join", full, now) then
+				Add({ kind = "join", who = full, class = member.class })
+				ns.BannedSeen(full, "BANNED_JOINED")
+			end
 		else
 			if was.rank ~= member.rankIndex and was.rank then
 				local entry = Near("rank", full, now)
@@ -267,6 +270,84 @@ function ns.SetMain(full, main)
 	ns.GuildData().mains[full] = main
 	ns.Alts()
 	ns.Changed.Fire()
+end
+
+-- The blacklist ------------------------------------------------------------------------------------------------------
+-- Players you do not want back, with your reason, kept for this guild on this computer only (never sent, never shared).
+-- A quiet notice when one joins the guild again or whispers you; the guild invitation refuses them.
+
+local function BanKey(name) return U.Fold(ns.Short(name) or "") end
+
+function ns.Banned(name)
+	if type(name) ~= "string" or name == "" then return nil end
+	return ns.GuildData().banned[BanKey(name)]
+end
+
+function ns.Ban(name, reason)
+	name = strtrim(name or "")
+	if name == "" then return end
+	ns.GuildData().banned[BanKey(name)] = { name = ns.Short(name), reason = strtrim(reason or ""), t = Now() }
+	if ns.LogChanged then ns.LogChanged() end
+end
+
+function ns.Unban(name)
+	ns.GuildData().banned[BanKey(name)] = nil
+	if ns.LogChanged then ns.LogChanged() end
+end
+
+-- The list, newest first: { name, reason, t }.
+function ns.BannedList()
+	local out = {}
+	for _, item in pairs(ns.GuildData().banned) do out[#out + 1] = item end
+	table.sort(out, function(a, b) return (a.t or 0) > (b.t or 0) end)
+	return out
+end
+
+-- One of them seen again (words: what happened): a notice, at most once a minute for the same player.
+local told = {}
+function ns.BannedSeen(name, words)
+	local item = ns.Banned(name)
+	if not item then return end
+	local key = BanKey(name) .. words
+	if told[key] and Now() - told[key] < 60 then return end
+	told[key] = Now()
+	local text = L[words]:format(item.name) .. (item.reason ~= "" and ("\n" .. L.BANNED_REASON:format(item.reason)) or "")
+	if W.Toast then
+		W.Toast(L.BANNED_TITLE, text, { kicker = L.ADDON, corner = true, duration = 8, tone = "red", kind = "guildBanned",
+			kindName = L.BANNED_KIND, onClick = function() if ns.Open then ns.Open("officers") end end })
+	else
+		W.Print(text)
+	end
+end
+
+-- The guild's hours ---------------------------------------------------------------------------------------------------
+-- How many are online, noted at most every ten minutes while you play (from the roster the game already sends):
+-- each hour of the day, the average.
+
+local SAMPLE_EVERY = 600
+local sampledAt = 0
+function ns.SampleHours(online)
+	if not (ns.Guild().key and date and type(online) == "number") then return end
+	if Now() - sampledAt < SAMPLE_EVERY then return end
+	sampledAt = Now()
+	local hour = tonumber(date("%H")) or 0
+	local hours = ns.GuildData().hours
+	local slot = hours[hour] or { sum = 0, n = 0 }
+	slot.sum, slot.n = slot.sum + online, slot.n + 1
+	hours[hour] = slot
+end
+
+-- The average for each hour (0 to 23; nil when never seen), and the busiest hour.
+function ns.Hours()
+	local out, best, bestHour = {}, nil, nil
+	for hour = 0, 23 do
+		local slot = ns.GuildData().hours[hour]
+		if slot and slot.n > 0 then
+			out[hour] = slot.sum / slot.n
+			if not best or out[hour] > best then best, bestHour = out[hour], hour end
+		end
+	end
+	return out, bestHour, best
 end
 
 -- Your private notes, when Wanderer Chat is not there to keep them (it keeps them with its name card).

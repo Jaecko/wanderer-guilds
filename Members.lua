@@ -18,8 +18,8 @@ local LIST_SHARE = 0.57 -- of the page's width, for the list
 local GAP = 18
 local TOOLS = 34 -- the search's line
 
-local page, list, card, search, rankBox, classBox, offlineCheck
-local query, rankChosen, classChosen = "", -1, ""
+local page, list, card, search, rankBox, classBox, offlineCheck, placeBox
+local query, rankChosen, classChosen, placeChosen = "", -1, "", 0
 local sortBy, descending -- nil: online by rank, offline by last seen
 local entries = {}
 local chosen -- the full name of the member shown on the right
@@ -27,6 +27,46 @@ local frozen -- the order kept while the mouse is over the list
 local regather -- a sort asked over the list: sorted at once all the same
 
 local function Settings() return ns.Settings() end
+
+-- The sort and filters kept for this character from one opening to the next.
+local function Kept()
+	local db = ns.Character()
+	db.members = type(db.members) == "table" and db.members or {}
+	return db.members
+end
+local function Keep()
+	local kept = Kept()
+	kept.sort, kept.descending, kept.rank, kept.class, kept.place = sortBy, descending, rankChosen, classChosen, placeChosen
+end
+-- (a filter changed: kept, the list from its top, sorted again even under the mouse)
+local function Refilter()
+	Keep()
+	if list then list.offset = 0 end
+	regather = true
+	ns.DrawSoon()
+end
+
+-- A dungeon or raid of the world and its levels (Wanderer's own data): who can come.
+local function Places()
+	local choices = { { id = 0, label = L.EVERY_PLACE } }
+	local all = W.ZoneLevels and W.ZoneLevels() or {}
+	for _, place in ipairs(type(all) == "table" and all or {}) do
+		if (place.kind == "dungeon" or place.kind == "raid") and place.low then
+			local name = U.AreaName(place.area)
+			if name then choices[#choices + 1] = { id = place.area, label = L.PLACE_LEVELS:format(name, place.low, place.high or place.low), low = place.low } end
+		end
+	end
+	table.sort(choices, function(a, b)
+		if (a.low or 0) ~= (b.low or 0) then return (a.low or 0) < (b.low or 0) end
+		return a.label < b.label
+	end)
+	return choices
+end
+local function PlaceLevels()
+	local place = placeChosen ~= 0 and W.ZoneLevels and W.ZoneLevels(placeChosen)
+	if type(place) ~= "table" or not place.low then return nil end
+	return place.low, place.high or place.low
+end
 
 function ns.CardMember() return chosen and ns.Member(chosen) or nil end
 
@@ -86,6 +126,89 @@ function ns.AskMain(member)
 	end, 60, true)
 end
 
+-- The guild's notes, written from here when the game lets an addon do it: tried once, from your own click (the
+-- question's OK). A refusal is heard (ADDON_ACTION_BLOCKED / FORBIDDEN for us); then, for this session, the notes are
+-- written in the game's window again (its button on the card), and nothing more is tried.
+local refused = false
+function ns.NotesRefused() return refused end
+function ns.CanWriteNote(public)
+	local can = ns.Guild().can
+	return not refused and ((public and can.editPublic) or (not public and can.editOfficer)) and true or false
+end
+
+local function WriteNote(member, text, public)
+	local heard = CreateFrame("Frame")
+	heard:RegisterEvent("ADDON_ACTION_BLOCKED")
+	heard:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+	heard:SetScript("OnEvent", function(_, _, addon)
+		if addon == "WandererGuild" or addon == "Wanderer" then refused = true end
+	end)
+	local set = C_GuildInfo and C_GuildInfo.SetNote
+	if set and member.guid then
+		pcall(set, member.guid, text, public)
+	else
+		local old = rawget(_G, public and "GuildRosterSetPublicNote" or "GuildRosterSetOfficerNote")
+		if old then pcall(old, member.index, text) else refused = true end
+	end
+	C_Timer.After(0.5, function()
+		heard:UnregisterAllEvents()
+		if refused then W.Print(L.NOTES_REFUSED) else ns.AskAgainSoon() ns.Ask() end
+		ns.DrawSoon()
+	end)
+end
+
+function ns.AskGuildNote(member, public)
+	if not (member and ns.CanWriteNote(public)) then return end
+	Skin.AskText((public and L.EDIT_PUBLIC_ASK or L.EDIT_OFFICER_ASK):format(member.name), (public and member.note or member.officerNote) or "",
+		function(text) WriteNote(member, strtrim(text or ""), public) end, 31, true)
+end
+
+-- The members shown (search and filters as they are), as lines to paste: name, level, class, rank, where, note.
+function ns.CopyMembers()
+	local lines = { table.concat({ L.COL_NAME, L.COL_LEVEL, L.COPY_CLASS, L.COL_RANK, L.COL_WHERE, L.PUBLIC_NOTE }, "\t") }
+	for _, entry in ipairs(entries) do
+		local member = entry.member
+		if member then
+			lines[#lines + 1] = table.concat({ member.name, member.level, member.className, member.rank, (ns.Where(member)), member.note }, "\t")
+		end
+	end
+	Skin.ShowCopy(L.COPY_LIST_PROMPT:format(#lines - 1), table.concat(lines, "\n"))
+end
+
+-- The members page narrowed to a dungeon or raid (Wanderer Adventures: "In the guild"): its levels, online first.
+function ns.ShowPlace(area)
+	placeChosen = tonumber(area) or 0
+	query, rankChosen, classChosen = "", -1, ""
+	if search then search:SetText("") end
+	Refilter()
+	if ns.Open then ns.Open("members") end
+end
+
+-- How many online members are between two levels, or can come to a place (its levels); for the other addons.
+function ns.CountBetween(low, high)
+	low, high = tonumber(low), tonumber(high)
+	if not (low and high) then return nil end
+	local count = 0
+	for _, member in ipairs(ns.Members()) do
+		if member.online and member.level >= low and member.level <= high then count = count + 1 end
+	end
+	return count
+end
+function ns.CountFor(area)
+	local place = W.ZoneLevels and W.ZoneLevels(tonumber(area))
+	if type(place) ~= "table" or not place.low then return nil end
+	return ns.CountBetween(place.low, place.high or place.low)
+end
+
+-- The members page on a span of levels (Wanderer Adventures' place, which knows its levels but not its zone): the search.
+function ns.ShowLevels(low, high)
+	placeChosen, rankChosen, classChosen = 0, -1, ""
+	query = ("%d-%d"):format(tonumber(low) or 1, tonumber(high) or tonumber(low) or 1)
+	if search then search:SetText(query) end
+	Refilter()
+	if ns.Open then ns.Open("members") end
+end
+
 -- The list ----------------------------------------------------------------------------------------------------------
 
 -- A search's words found in a member: names, notes (the officer's when you read them), zone, class, rank; or "40-50".
@@ -137,8 +260,11 @@ local function Gather()
 		if one then low, high = one, one end
 	end
 	local online, offline = {}, {}
+	local placeLow, placeHigh = PlaceLevels()
 	for _, member in ipairs(ns.Members()) do
-		if Matches(member, folded, low, high) and (rankChosen < 0 or member.rankIndex == rankChosen) and (classChosen == "" or member.class == classChosen) then
+		local fits = true
+		if placeLow then fits = member.level >= placeLow and member.level <= placeHigh end
+		if fits and Matches(member, folded, low, high) and (rankChosen < 0 or member.rankIndex == rankChosen) and (classChosen == "" or member.class == classChosen) then
 			if member.online then online[#online + 1] = member
 			elseif settings.showOffline ~= false or folded ~= "" then offline[#offline + 1] = member end
 		end
@@ -272,6 +398,8 @@ local function BuildCard(parent)
 	card.invite = Skin.SmallButton(card, L.INVITE, function() ns.InviteToGroup(Current()) end, nil, 24)
 	card.note = Skin.SmallButton(card, L.MY_NOTE_BUTTON, function() ns.AskMyNote(Current()) end, nil, 24)
 	card.mainLink = Skin.SmallButton(card, L.MAIN_BUTTON, function() ns.AskMain(Current()) end, L.MAIN_TIP, 24)
+	card.editPublic = Skin.SmallButton(card, L.EDIT_PUBLIC, function() ns.AskGuildNote(Current(), true) end, L.EDIT_NOTE_TIP, 24)
+	card.editOfficer = Skin.SmallButton(card, L.EDIT_OFFICER, function() ns.AskGuildNote(Current(), false) end, L.EDIT_NOTE_TIP, 24)
 	-- (by the game's own commands, on a secure button laid over ours: Game.lua)
 	card.up = Skin.SmallButton(card, L.RANK_UP, function() ns.SecureSaid() end, L.RANK_UP_TIP, 24)
 	card.down = Skin.SmallButton(card, L.RANK_DOWN, function() ns.SecureSaid() end, L.RANK_DOWN_TIP, 24)
@@ -283,7 +411,7 @@ local function BuildCard(parent)
 	card.empty:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
 	card.empty:SetJustifyH("LEFT")
 	card.empty:SetText(L.CARD_EMPTY)
-	for _, button in ipairs({ card.whisper, card.invite, card.note, card.mainLink, card.up, card.down, card.game }) do
+	for _, button in ipairs({ card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game }) do
 		if button.Fit then button:Fit() end
 	end
 end
@@ -298,9 +426,7 @@ local function DrawCard()
 	for _, piece in ipairs({ card.name, card.sub, card.notesTitle, card.guildTitle, card.whisper, card.invite, card.note, card.mainLink }) do piece:SetShown(shown) end
 	for _, box in pairs(card.boxes) do box:SetShown(shown) end
 	for _, line in pairs(card.lines) do line:SetShown(shown) end
-	card.up:SetShown(false)
-	card.down:SetShown(false)
-	card.game:SetShown(false)
+	for _, button in ipairs({ card.up, card.down, card.game, card.editPublic, card.editOfficer }) do button:SetShown(false) end
 	if not member then return end
 	local can = ns.Guild().can
 	local r, g, b = U.ClassColor(member.class)
@@ -317,9 +443,13 @@ local function DrawCard()
 	card.invite:SetShown(member.online and not self)
 	card.up:SetShown(can.promote and not self and member.rankIndex > 1)
 	card.down:SetShown(can.demote and not self and member.rankIndex > 0)
-	card.game:SetShown(can.editPublic or can.editOfficer or can.remove)
+	card.editPublic:SetShown(ns.CanWriteNote(true))
+	card.editOfficer:SetShown(ns.CanWriteNote(false))
+	-- (what stays the game's: removing a member, and the notes once the game refused them to us)
+	card.game:SetShown(can.remove or ((can.editPublic or can.editOfficer) and ns.NotesRefused()))
 	local y = -(card.name:GetStringHeight() + card.sub:GetStringHeight() + 14)
-	local used = Skin.Flow(card, { card.whisper, card.invite, card.note, card.mainLink, card.up, card.down, card.game }, 0, -y, width, 6, 6)
+	local used = Skin.Flow(card, { card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game },
+		0, -y, width, 6, 6)
 	y = y - used - 14
 	-- Notes: each box as tall as its words.
 	card.notesTitle:ClearAllPoints()
@@ -399,9 +529,13 @@ local function Clicked(entry, mouse)
 				root:CreateButton(L.WHISPER, function() ns.Whisper(member) end)
 				root:CreateButton(L.INVITE, function() ns.InviteToGroup(member) end)
 			end
+			root:CreateButton(L.NAME_IN_CHAT, function() U.ChatInsert(member.full) end)
 			root:CreateButton(L.MY_NOTE_BUTTON, function() ns.AskMyNote(member) end)
+			if ns.CanWriteNote(true) then root:CreateButton(L.EDIT_PUBLIC, function() ns.AskGuildNote(member, true) end) end
+			if ns.CanWriteNote(false) then root:CreateButton(L.EDIT_OFFICER, function() ns.AskGuildNote(member, false) end) end
 			root:CreateButton(L.MAIN_BUTTON, function() ns.AskMain(member) end)
 			root:CreateButton(L.COPY_NAME, function() ns.CopyName(member) end)
+			if ns.Guild().can.officer then root:CreateButton(L.BAN_ADD, function() ns.AskBan(member.full) end) end
 		end, true)
 	end
 	if Clean(Safe(IsShiftKeyDown)) then return U.ChatInsert(member.full) end
@@ -437,32 +571,32 @@ function ns.BuildMembers(frame)
 	page = frame
 	search = Skin.CreateInput(page, nil, 40, { hint = L.SEARCH_HINT, onChange = function(input)
 		query = input:GetText() or ""
-		list.offset = 0
-		regather = true
-		ns.DrawSoon()
+		Refilter()
 	end })
 	search:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
 	rankBox = Skin.Dropdown(page, Rank, function() return rankChosen end, function(id)
 		rankChosen = id
-		list.offset = 0
-		regather = true
-		ns.DrawSoon()
+		Refilter()
 	end, L.EVERY_RANK, 110, 180)
 	classBox = Skin.Dropdown(page, Classes, function() return classChosen end, function(id)
 		classChosen = id
-		list.offset = 0
-		regather = true
-		ns.DrawSoon()
+		Refilter()
 	end, L.EVERY_CLASS, 110, 180)
+	placeBox = Skin.Dropdown(page, Places, function() return placeChosen end, function(id)
+		placeChosen = id
+		Refilter()
+	end, L.EVERY_PLACE, 150, 260, L.PLACE_TIP)
 	offlineCheck = Skin.Check(page, L.SHOW_OFFLINE, function()
 		local settings = Settings()
 		return not settings or settings.showOffline ~= false
 	end, function(on)
 		W.ChangeEverywhere(function() if Settings() then Settings().showOffline = on and true or false end end)
-		list.offset = 0
-		regather = true
-		ns.DrawSoon()
+		Refilter()
 	end, L.SHOW_OFFLINE_TIP)
+	-- (kept from the last opening)
+	local kept = Kept()
+	sortBy, descending = kept.sort, kept.descending and true or false
+	rankChosen, classChosen, placeChosen = tonumber(kept.rank) or -1, kept.class or "", tonumber(kept.place) or 0
 	list = Skin.Table(page, {
 		width = 520, rows = 12, most = 40, icon = false, nameTitle = L.COL_NAME, nameSort = "name", nameLeast = 150,
 		columns = {
@@ -477,12 +611,14 @@ function ns.BuildMembers(frame)
 				sortBy, descending = sort, false
 			end
 			list:SetSort(sortBy, sortBy and not descending)
-			regather = true
-			ns.DrawSoon()
+			Refilter()
 		end,
 		onClick = Clicked,
 		onDraw = DrawList,
+		-- (its right click, a menu: the controller's top button)
+		padRight = true, padRightWord = L.PAD_MENU,
 	})
+	list:SetSort(sortBy, sortBy and not descending)
 	list:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -12)
 	list.empty:SetText(L.MEMBERS_EMPTY)
 	list:EachRow(Dress)
@@ -496,7 +632,10 @@ function ns.BuildMembers(frame)
 		if not over then ns.DrawSoon() end
 	end)
 	page.hidden = Skin.Text(page, "GameTooltipTextSmall", "muted")
-	page.hidden:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 2, -4)
+	page.hidden:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 2, -5)
+	-- The members shown, as text to paste elsewhere (a spreadsheet, a forum).
+	page.copy = Skin.SmallButton(page, L.COPY_LIST, function() ns.CopyMembers() end, L.COPY_LIST_TIP, 20)
+	page.copy:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -2)
 	BuildCard(page)
 	function page:Fit()
 		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
@@ -508,7 +647,9 @@ function ns.BuildMembers(frame)
 		classBox:SetPoint("LEFT", rankBox, "RIGHT", 6, 0)
 		offlineCheck:ClearAllPoints()
 		offlineCheck:SetPoint("TOPLEFT", page, "TOPLEFT", listWidth + GAP, -3)
-		list:Resize(listWidth, height - TOOLS - 22)
+		placeBox:ClearAllPoints()
+		placeBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
+		list:Resize(listWidth, height - TOOLS - 26)
 		card:ClearAllPoints()
 		card:SetPoint("TOPLEFT", page, "TOPLEFT", listWidth + GAP, -TOOLS)
 		card:SetSize(math.max(200, width - listWidth - GAP), height - TOOLS)
