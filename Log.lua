@@ -48,11 +48,13 @@ end
 
 function ns.Log() return ns.GuildData().log end
 
+local function SortLog(log) table.sort(log, function(a, b) return (a.t or 0) < (b.t or 0) end) end
+local sorting = false -- (true during Compare: the log is sorted once at the end)
 local function Add(entry)
 	local log = ns.Log()
 	entry.t = entry.t or Now()
 	log[#log + 1] = entry
-	table.sort(log, function(a, b) return (a.t or 0) < (b.t or 0) end)
+	if not sorting then SortLog(log) end
 	-- (too many: the oldest levels leave first, arrivals, departures and ranks are kept longer)
 	while #log > ns.LOG_MOST do
 		local oldest = 1
@@ -93,6 +95,7 @@ function ns.Compare(complete)
 		data.stale = nil
 	end
 	local known, gone = data.known, data.gone
+	sorting = true
 	local first = next(known) == nil
 	local now = Now()
 	local here = {}
@@ -126,6 +129,7 @@ function ns.Compare(complete)
 			gone[full] = (gone[full] or 0) + 1
 			if gone[full] >= GONE_READS then
 				known[full], gone[full] = nil, nil
+				if ns.ForgetCard then ns.ForgetCard(full) end -- (the card of one who left is not kept)
 				if not Near("leave", full, now) then
 					Add({ kind = "leave", who = full, class = was.class, from = ns.Guild().ranks[was.rank or -1] or "" })
 				end
@@ -136,6 +140,8 @@ function ns.Compare(complete)
 	local motd = ns.Guild().motd or ""
 	if data.motd ~= nil and data.motd ~= motd and motd ~= "" then Add({ kind = "motd", text = motd }) end
 	data.motd = motd
+	sorting = false
+	SortLog(ns.Log())
 	if ns.LogChanged then ns.LogChanged() end
 end
 

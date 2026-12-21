@@ -242,13 +242,9 @@ function ns.InitRoster()
 		if event == "GUILD_MOTD" then ns.SetMotd(text) end
 		readSoon()
 	end)
-	-- (while the window is open: asked again now and then, the game answering with GUILD_ROSTER_UPDATE)
-	local ticker = CreateFrame("Frame")
-	local waited = 0
-	ticker:SetScript("OnUpdate", function(_, elapsed)
-		waited = waited + elapsed
-		if waited < ns.ASK_EVERY then return end
-		waited = 0
+	-- (while the window is open: asked again now and then, the game answering with GUILD_ROSTER_UPDATE; a timer, so
+	-- nothing runs on each frame)
+	C_Timer.NewTicker(ns.ASK_EVERY, function()
 		if ns.WindowShown and ns.WindowShown() then ns.Ask() end
 	end)
 	ns.Ask()

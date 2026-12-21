@@ -21,6 +21,8 @@ local CHUNK = 230 -- letters of a message's piece
 local EVERY = 1.2 -- seconds between two pieces
 local BURST = 3 -- pieces at once before waiting
 local HELLO_AGAIN = 300 -- seconds between two hellos at most
+local HELLO_SAME = 1800 -- seconds before the same hello is said again after a loading screen
+local CARD_SKILLS = 1800 -- seconds between two new dates of the card when only trade ranks changed
 local HELLO_LEAST = 120 -- seconds between two hellos at least (unless asked by the player)
 local ANSWER_AGAIN = 60 -- seconds before answering the same member again
 local CARD_VERSION = 1
@@ -52,6 +54,7 @@ local function Cards()
 	return data.cards
 end
 function ns.Card(full) return full and Cards()[full] or nil end
+function ns.ForgetCard(full) if full then Cards()[full] = nil end end -- (one who left the guild)
 function ns.Cards() return Cards() end
 function ns.SharedBank()
 	local data = ns.GuildData()
@@ -308,7 +311,13 @@ local function Published()
 	local db = ns.Character()
 	local card = ns.MyCard()
 	local words = Encode(card)
-	if db.cardWords ~= words then db.cardWords, db.cardTime = words, Now() end
+	if db.cardWords ~= words then
+		-- (only the ranks of the trades changed: a new date at most every half hour; anything else at once)
+		local shape = (words:gsub("([^;:~^]+):%d+:(%d+)", "%1:%2"))
+		local ranksOnly = db.cardShape == shape and db.cardTime and Now() - db.cardTime < CARD_SKILLS
+		db.cardWords, db.cardShape = words, shape
+		if not ranksOnly then db.cardTime = Now() end
+	end
 	card.t = db.cardTime or 0
 	return card.t, Encode(card)
 end
@@ -316,8 +325,8 @@ end
 -- The channel (the kit's U.AddonChannel: pieces, slow, paused in a fight and in an instance) ---------------------------
 
 local channel
-local function Send(kind, text, chatType, target)
-	if channel then channel:Send(kind .. "|" .. text, chatType, target) end
+local function Send(kind, text, chatType, target, key)
+	if channel then channel:Send(kind .. "|" .. text, chatType, target, key) end
 end
 ns.ShareQueue = function() return channel and channel.queue or {} end -- (tests)
 
@@ -326,13 +335,13 @@ ns.ShareQueue = function() return channel and channel.queue or {} end -- (tests)
 local helloAt, helloSaid, helloLater, answered, asked = 0, nil, false, {}, {}
 
 -- "Here is the date of my card (and of the bank I saw)": when it changed, else not more than every five minutes.
-function ns.Hello(force)
+function ns.Hello(force, again)
 	if not On() or not ns.InGuild() then return end
 	local stamp = Published()
 	local bank = ns.SharedBank()
 	local myBank = Part("shareBank") and bank and bank.by == ns.MyFull() and bank.t or 0
 	local said = stamp .. ":" .. myBank
-	if not force and said == helloSaid and Now() - helloAt < HELLO_AGAIN then return end
+	if not force and said == helloSaid and Now() - helloAt < (again or HELLO_AGAIN) then return end
 	-- (a card that changes often, a weapon skill rising: said at most every two minutes)
 	if not force and Now() - helloAt < HELLO_LEAST then
 		if not helloLater then
@@ -342,7 +351,16 @@ function ns.Hello(force)
 		return
 	end
 	helloAt, helloSaid = Now(), said
-	Send("H", stamp .. ":" .. myBank, "GUILD")
+	Send("H", stamp .. ":" .. myBank, "GUILD", nil, "hello")
+end
+
+-- The tabs of a bank as sent (in tab order, so two equal banks give the same words).
+local function BankTabs(tabs)
+	local out = {}
+	for tab, info in pairs(tabs or {}) do out[#out + 1] = { tab, tab .. "=" .. (info.name or ""):gsub("[~^=;,|]", " ") .. "=" .. (info.items or "") } end
+	table.sort(out, function(a, b) return a[1] < b[1] end)
+	for at, item in ipairs(out) do out[at] = item[2] end
+	return Join(out, ";")
 end
 
 local function Answer(kind, to)
@@ -351,13 +369,11 @@ local function Answer(kind, to)
 	answered[key] = Now()
 	if kind == "C" then
 		local _, words = Published()
-		Send("C", words, "WHISPER", to)
+		Send("C", words, "WHISPER", to, "card")
 	elseif kind == "B" then
 		local bank = ns.SharedBank()
 		if not (bank and bank.by == ns.MyFull() and Part("shareBank")) then return end
-		local tabs = {}
-		for tab, info in pairs(bank.tabs or {}) do tabs[#tabs + 1] = tab .. "=" .. (info.name or ""):gsub("[~^=;,|]", " ") .. "=" .. (info.items or "") end
-		Send("B", bank.t .. "~" .. (bank.rank or 99) .. "~" .. Join(tabs, ";"), "WHISPER", to)
+				Send("B", bank.t .. "~" .. (bank.rank or 99) .. "~" .. BankTabs(bank.tabs), "WHISPER", to, "bank")
 	end
 end
 
@@ -439,7 +455,15 @@ function ns.ReadBank()
 		end
 	end
 	if not next(tabs) then return end
-	ns.GuildData().bank = { t = Now(), by = ns.MyFull(), rank = ns.Guild().rankIndex or 99, tabs = tabs }
+	-- (the tabs seen now joined to those seen before at your rank; nothing changed: no new date, nothing said)
+	local rank = ns.Guild().rankIndex or 99
+	local old = ns.SharedBank()
+	local before = old and old.by == ns.MyFull() and old.rank == rank and old.tabs or nil
+	local merged = {}
+	for tab, info in pairs(before or {}) do merged[tab] = info end
+	for tab, info in pairs(tabs) do merged[tab] = info end
+	if before and BankTabs(merged) == BankTabs(before) then return end
+	ns.GuildData().bank = { t = Now(), by = ns.MyFull(), rank = rank, tabs = merged }
 	ns.Changed.Fire()
 	ns.Hello(true)
 end
@@ -565,7 +589,7 @@ function ns.InitShare()
 	events:SetScript("OnEvent", function(_, event)
 		if not On() then return end
 		if event == "PLAYER_ENTERING_WORLD" then
-			C_Timer.After(20 + math.random() * 20, function() ns.Hello() end)
+			C_Timer.After(20 + math.random() * 20, function() ns.Hello(nil, HELLO_SAME) end)
 		elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
 			readBank()
 		else
