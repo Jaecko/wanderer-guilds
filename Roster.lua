@@ -168,8 +168,12 @@ function ns.Read()
 	wipe(guild.ranks)
 	local count = tonumber(Clean(Safe(GuildControlGetNumRanks))) or 0
 	for at = 1, count do guild.ranks[at - 1] = Text(Safe(GuildControlGetRankName, at)) end
-	guild.motd = Motd() ~= "" and Motd() or (guild.motd or "")
-	guild.info = InfoText()
+	-- (the game forbids reading the message of the day in a fight: the last one known stays, read again after it)
+	if not InCombatLockdown() then
+		local motd = Motd()
+		guild.motd = motd ~= "" and motd or (guild.motd or "")
+		guild.info = InfoText()
+	end
 	local can = guild.can
 	can.promote, can.demote, can.invite, can.remove = Can("CanGuildPromote"), Can("CanGuildDemote"), Can("CanGuildInvite"), Can("CanGuildRemove")
 	can.motd, can.info = Can("CanEditMOTD"), Can("CanEditGuildInfo")
