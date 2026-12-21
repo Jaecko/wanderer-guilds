@@ -298,4 +298,5 @@ ns.LOCALES.esES = {
 	RESIST_3 = "Escarcha",
 	RESIST_4 = "Sombras",
 	RESIST_5 = "Arcano",
+	LOADING_ROSTER = "Leyendo la hermandad",
 }

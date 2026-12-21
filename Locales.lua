@@ -302,6 +302,7 @@ local LOCALES = {
 		RESIST_3 = "Frost",
 		RESIST_4 = "Shadow",
 		RESIST_5 = "Arcane",
+		LOADING_ROSTER = "Reading the guild",
 	},
 }
 ns.LOCALES = LOCALES

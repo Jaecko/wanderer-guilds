@@ -298,4 +298,5 @@ ns.LOCALES.frFR = {
 	RESIST_3 = "Givre",
 	RESIST_4 = "Ombre",
 	RESIST_5 = "Arcanes",
+	LOADING_ROSTER = "Lecture de la guilde",
 }

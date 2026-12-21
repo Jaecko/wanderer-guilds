@@ -298,4 +298,5 @@ ns.LOCALES.zhCN = {
 	RESIST_3 = "冰霜",
 	RESIST_4 = "暗影",
 	RESIST_5 = "奥术",
+	LOADING_ROSTER = "正在读取公会",
 }

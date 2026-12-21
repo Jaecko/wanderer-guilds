@@ -298,4 +298,5 @@ ns.LOCALES.koKR = {
 	RESIST_3 = "냉기",
 	RESIST_4 = "암흑",
 	RESIST_5 = "비전",
+	LOADING_ROSTER = "길드를 읽는 중",
 }

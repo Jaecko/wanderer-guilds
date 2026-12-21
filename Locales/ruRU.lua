@@ -298,4 +298,5 @@ ns.LOCALES.ruRU = {
 	RESIST_3 = "Лед",
 	RESIST_4 = "Тьма",
 	RESIST_5 = "Тайная магия",
+	LOADING_ROSTER = "Чтение списка гильдии",
 }

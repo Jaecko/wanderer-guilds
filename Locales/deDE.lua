@@ -298,4 +298,5 @@ ns.LOCALES.deDE = {
 	RESIST_3 = "Frost",
 	RESIST_4 = "Schatten",
 	RESIST_5 = "Arkan",
+	LOADING_ROSTER = "Gilde wird gelesen",
 }

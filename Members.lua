@@ -348,7 +348,10 @@ local function DrawList()
 			row.note:Hide()
 		end
 	end
-	list.empty:SetShown(entries[1] == nil)
+	-- (a guild with nobody read yet: the roster is on its way, the loading screen, never "no member answers")
+	local waiting = entries[1] == nil and ns.Members()[1] == nil
+	list.empty:SetShown(entries[1] == nil and not waiting)
+	if waiting then list.loading:Start(L.LOADING_ROSTER) else list.loading:Stop() end
 end
 
 -- The card --------------------------------------------------------------------------------------------------------
@@ -721,6 +724,8 @@ function ns.BuildMembers(frame)
 	list:SetSort(sortBy, sortBy and not descending)
 	list:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -12)
 	list.empty:SetText(L.MEMBERS_EMPTY)
+	list.loading = Skin.Loading(list)
+	list.loading:SetPoint("TOP", list, "TOP", 0, -50)
 	list:EachRow(Dress)
 	-- (the order waits while the mouse is over the list: a member arriving never moves the row you aim at; the mouse
 	-- gone, the list is sorted again)

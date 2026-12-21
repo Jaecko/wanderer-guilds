@@ -298,4 +298,5 @@ ns.LOCALES.itIT = {
 	RESIST_3 = "Gelo",
 	RESIST_4 = "Ombra",
 	RESIST_5 = "Arcano",
+	LOADING_ROSTER = "Lettura della gilda",
 }

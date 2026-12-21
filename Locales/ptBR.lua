@@ -298,4 +298,5 @@ ns.LOCALES.ptBR = {
 	RESIST_3 = "Gelo",
 	RESIST_4 = "Sombra",
 	RESIST_5 = "Arcano",
+	LOADING_ROSTER = "Lendo a guilda",
 }
