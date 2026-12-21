@@ -299,4 +299,7 @@ ns.LOCALES.zhCN = {
 	RESIST_4 = "暗影",
 	RESIST_5 = "奥术",
 	LOADING_ROSTER = "正在读取公会",
+	LOADING_LOG = "正在读取公会日志",
+	LOADING_SHARES = "成员正在回应",
+	LOADING_BANK = "正在读取共享银行",
 }

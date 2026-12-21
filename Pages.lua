@@ -60,7 +60,10 @@ local function DrawLog()
 		end
 	end
 	logList.empty:SetText(ns.Settings() and ns.Settings().log == false and L.LOG_OFF or L.LOG_EMPTY)
-	logList.empty:SetShown(logEntries[1] == nil)
+	-- (nothing yet while the roster or the game's log is on its way: the loading screen, never "empty" too soon)
+	local waiting = logEntries[1] == nil and (ns.Members()[1] == nil or (ns.GameLogWaiting and ns.GameLogWaiting()))
+	logList.empty:SetShown(logEntries[1] == nil and not waiting)
+	if waiting then logList.loading:Start(L.LOADING_LOG) else logList.loading:Stop() end
 	-- Since your last visit.
 	local since, at = ns.Since()
 	local words
@@ -106,6 +109,8 @@ local function BuildLog(page)
 		end,
 		onDraw = DrawLog,
 	})
+	logList.loading = Skin.Loading(logList)
+	logList.loading:SetPoint("TOP", logList, "TOP", 0, -50)
 	function page:Fit()
 		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
 		DrawLog()
@@ -185,7 +190,13 @@ local function DrawGuild()
 	for _, part in ipairs({ { left.motd, guild.motd }, { left.info, guild.info } }) do
 		local box, text = part[1], part[2]
 		box.text:SetWidth(half - 16)
-		box.text:SetText(text ~= "" and text or Skin.Colorize(L.NOTHING_WRITTEN, "muted"))
+		-- (the roster not read yet: the texts are on their way with it, said so)
+		if text == "" and ns.Members()[1] == nil then
+			Skin.Waiting(box.text, Skin.Colorize(L.LOADING_ROSTER, "muted"))
+		else
+			Skin.Waiting(box.text)
+			box.text:SetText(text ~= "" and text or Skin.Colorize(L.NOTHING_WRITTEN, "muted"))
+		end
 		local address = ns.Address(text)
 		box.copy:SetShown(address ~= nil)
 		local tall = 6 + box.label:GetStringHeight() + 3 + box.text:GetStringHeight() + (address and 32 or 8)
@@ -420,7 +431,9 @@ local function DrawOfficers()
 	idleList.titles[1]:SetText(Caps(mode == "promote" and L.COL_ARRIVED or mode == "banned" and L.COL_ADDED or L.COL_SEEN))
 	idleList.titles[2]:SetText(Caps(mode == "banned" and L.COL_REASON or L.COL_RANK))
 	idleList.empty:SetText(mode == "promote" and L.PROMOTE_NONE:format(PromoteDays()) or mode == "banned" and L.BANNED_NONE or L.IDLE_NONE:format(IdleDays()))
-	idleList.empty:SetShown(officerEntries[1] == nil)
+	local waiting = officerEntries[1] == nil and mode ~= "banned" and ns.Members()[1] == nil
+	idleList.empty:SetShown(officerEntries[1] == nil and not waiting)
+	if waiting then idleList.loading:Start(L.LOADING_ROSTER) else idleList.loading:Stop() end
 	local page = officersPage
 	page.count:SetText(Count())
 	page.days:SetShown(mode ~= "banned")
@@ -493,6 +506,8 @@ local function BuildOfficers(page)
 		end,
 		onDraw = DrawOfficers,
 	})
+	idleList.loading = Skin.Loading(idleList)
+	idleList.loading:SetPoint("TOP", idleList, "TOP", 0, -50)
 	idleList:SetPoint("TOPLEFT", page.count, "BOTTOMLEFT", -2, -10)
 	page.copy = Skin.SmallButton(page, L.COPY_LIST, CopyOfficers, L.COPY_LIST_TIP, 20)
 	page.copy:SetPoint("TOPRIGHT", idleList, "BOTTOMRIGHT", 0, -2)

@@ -299,4 +299,7 @@ ns.LOCALES.frFR = {
 	RESIST_4 = "Ombre",
 	RESIST_5 = "Arcanes",
 	LOADING_ROSTER = "Lecture de la guilde",
+	LOADING_LOG = "Lecture du journal de la guilde",
+	LOADING_SHARES = "Réponses des membres en cours",
+	LOADING_BANK = "Lecture de la banque partagée",
 }

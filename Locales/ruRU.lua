@@ -299,4 +299,7 @@ ns.LOCALES.ruRU = {
 	RESIST_4 = "Тьма",
 	RESIST_5 = "Тайная магия",
 	LOADING_ROSTER = "Чтение списка гильдии",
+	LOADING_LOG = "Чтение журнала гильдии",
+	LOADING_SHARES = "Участники отвечают",
+	LOADING_BANK = "Чтение общего банка",
 }

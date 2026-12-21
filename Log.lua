@@ -166,7 +166,10 @@ local function Full(name)
 	return member and member.full or name
 end
 
+-- The game's own log asked, its answer (GUILD_EVENT_LOG_UPDATE) not there yet: the journal says it waits, for a while.
+local gameLogAsked
 function ns.ReadGameLog()
+	gameLogAsked = nil
 	if not (Logging() and ns.Guild().key) then return end
 	local count = tonumber(Clean(Safe(rawget(_G, "GetNumGuildEvents")))) or 0
 	for index = 1, count do
@@ -204,8 +207,9 @@ end
 
 function ns.AskGameLog()
 	local query = rawget(_G, "QueryGuildEventLog")
-	if query then pcall(query) end
+	if query and pcall(query) then gameLogAsked = Now() end
 end
+function ns.GameLogWaiting() return gameLogAsked ~= nil and Now() - gameLogAsked < 10 end
 
 -- Words ------------------------------------------------------------------------------------------------------------------
 

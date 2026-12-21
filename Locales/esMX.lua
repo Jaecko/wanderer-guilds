@@ -299,4 +299,7 @@ ns.LOCALES.esES = {
 	RESIST_4 = "Sombras",
 	RESIST_5 = "Arcano",
 	LOADING_ROSTER = "Leyendo la hermandad",
+	LOADING_LOG = "Leyendo el registro de la hermandad",
+	LOADING_SHARES = "Los miembros responden",
+	LOADING_BANK = "Leyendo el banco compartido",
 }

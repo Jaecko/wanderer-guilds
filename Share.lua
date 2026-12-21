@@ -333,6 +333,16 @@ ns.ShareQueue = function() return channel and channel.queue or {} end -- (tests)
 -- Talking ----------------------------------------------------------------------------------------------------------------
 
 local helloAt, helloSaid, helloLater, answered, asked = 0, nil, false, {}, {}
+-- What was asked of the members and not answered yet ("C" cards, "B" the bank): the pages say they wait, for a while.
+local awaiting, ANSWER_WAIT = {}, 25
+function ns.ShareWaiting(what)
+	local now = Now()
+	for key, at in pairs(awaiting) do
+		if now - at >= ANSWER_WAIT then awaiting[key] = nil
+		elseif key:sub(1, 1) == what then return true end
+	end
+	return false
+end
 
 -- "Here is the date of my card (and of the bank I saw)": when it changed, else not more than every five minutes.
 function ns.Hello(force, again)
@@ -406,7 +416,7 @@ function ns.OnShare(sender, text, chatType)
 		local function Ask(what)
 			local key = what .. member.full
 			if asked[key] and Now() - asked[key] < ANSWER_AGAIN then return end
-			asked[key] = Now()
+			asked[key], awaiting[key] = Now(), Now()
 			C_Timer.After(1 + math.random() * 5, function() Send("Q", what, "WHISPER", member.full) end)
 		end
 		if stamp and stamp > 0 and (not known or (known.t or 0) < stamp) then Ask("C") end
@@ -417,6 +427,7 @@ function ns.OnShare(sender, text, chatType)
 	elseif kind == "C" and chatType == "WHISPER" then
 		-- (the card of the one who sent it, never of another)
 		local card = Decode(whole)
+		awaiting["C" .. member.full] = nil
 		if card then
 			card.got = Now()
 			Cards()[member.full] = card
@@ -424,6 +435,7 @@ function ns.OnShare(sender, text, chatType)
 			ns.Changed.Fire()
 		end
 	elseif kind == "B" and chatType == "WHISPER" then
+		awaiting["B" .. member.full] = nil
 		StoreBank(member.full, whole)
 		ns.Changed.Fire()
 	end

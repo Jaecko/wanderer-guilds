@@ -299,4 +299,7 @@ ns.LOCALES.deDE = {
 	RESIST_4 = "Schatten",
 	RESIST_5 = "Arkan",
 	LOADING_ROSTER = "Gilde wird gelesen",
+	LOADING_LOG = "Gildenprotokoll wird gelesen",
+	LOADING_SHARES = "Mitglieder antworten",
+	LOADING_BANK = "Geteilte Bank wird gelesen",
 }

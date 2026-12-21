@@ -303,6 +303,9 @@ local LOCALES = {
 		RESIST_4 = "Shadow",
 		RESIST_5 = "Arcane",
 		LOADING_ROSTER = "Reading the guild",
+		LOADING_LOG = "Reading the guild log",
+		LOADING_SHARES = "Members answering",
+		LOADING_BANK = "Reading the shared bank",
 	},
 }
 ns.LOCALES = LOCALES

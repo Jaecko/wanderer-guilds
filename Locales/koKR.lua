@@ -299,4 +299,7 @@ ns.LOCALES.koKR = {
 	RESIST_4 = "암흑",
 	RESIST_5 = "비전",
 	LOADING_ROSTER = "길드를 읽는 중",
+	LOADING_LOG = "길드 기록을 읽는 중",
+	LOADING_SHARES = "길드원 응답 대기 중",
+	LOADING_BANK = "공유 은행을 읽는 중",
 }

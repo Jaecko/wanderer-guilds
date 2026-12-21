@@ -299,4 +299,7 @@ ns.LOCALES.itIT = {
 	RESIST_4 = "Ombra",
 	RESIST_5 = "Arcano",
 	LOADING_ROSTER = "Lettura della gilda",
+	LOADING_LOG = "Lettura del registro di gilda",
+	LOADING_SHARES = "I membri stanno rispondendo",
+	LOADING_BANK = "Lettura della banca condivisa",
 }

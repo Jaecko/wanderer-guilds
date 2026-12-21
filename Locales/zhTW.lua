@@ -299,4 +299,7 @@ ns.LOCALES.zhTW = {
 	RESIST_4 = "暗影",
 	RESIST_5 = "秘法",
 	LOADING_ROSTER = "正在讀取公會",
+	LOADING_LOG = "正在讀取公會日誌",
+	LOADING_SHARES = "成員正在回應",
+	LOADING_BANK = "正在讀取共享銀行",
 }

@@ -299,4 +299,7 @@ ns.LOCALES.ptBR = {
 	RESIST_4 = "Sombra",
 	RESIST_5 = "Arcano",
 	LOADING_ROSTER = "Lendo a guilda",
+	LOADING_LOG = "Lendo o registro da guilda",
+	LOADING_SHARES = "Membros respondendo",
+	LOADING_BANK = "Lendo o banco compartilhado",
 }

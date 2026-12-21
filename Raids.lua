@@ -128,7 +128,10 @@ local function DrawRaids()
 		end
 	end
 	raidList.empty:SetText(sharing and L.RAIDERS_NONE or L.RAIDERS_OFF)
-	raidList.empty:SetShown(raidEntries[1] == nil)
+	-- (members asked for their cards, their answers on the way: the loading screen, not "nobody")
+	local waiting = raidEntries[1] == nil and sharing and ns.ShareWaiting("C")
+	raidList.empty:SetShown(raidEntries[1] == nil and not waiting)
+	if waiting then raidList.loading:Start(L.LOADING_SHARES) else raidList.loading:Stop() end
 	local best = BestHours(raidEntries)
 	local words = {}
 	for at = 1, math.min(3, #best) do
@@ -224,6 +227,8 @@ function ns.BuildRaids(page)
 		onClick = function(entry) if entry.member then ns.OpenSheet(entry.member.full) end end,
 		onDraw = DrawRaids,
 	})
+	raidList.loading = Skin.Loading(raidList)
+	raidList.loading:SetPoint("TOP", raidList, "TOP", 0, -50)
 	function page:Fit()
 		local width, height = self:GetWidth() or 700, self:GetHeight() or 400
 		local x = math.min(LEFT_W + 20, math.floor(width * 0.55))
@@ -273,11 +278,16 @@ local function DrawBank()
 			row:Fill(nil)
 		end
 	end
+	-- (a member asked for the bank they saw, its answer on the way: said so; else the dots stopped before the words)
+	local bankWaiting = not (bank or higher) and ns.Sharing() and ns.ShareWaiting("B")
+	if not bankWaiting then Skin.Waiting(bankPage.head) end
 	local seenBy = bank and bank.by and U.ClassName(bank.by, ns.Member(bank.by) and ns.Member(bank.by).class)
 	if higher then
 		bankPage.head:SetText(Skin.Colorize(L.BANK_HIGHER, "muted"))
 	elseif bank then
 		bankPage.head:SetText(L.BANK_SEEN:format(seenBy or "?", U.AgoWords(math.max(60, (time and time() or 0) - (bank.t or 0)))))
+	elseif bankWaiting then
+		Skin.Waiting(bankPage.head, Skin.Colorize(L.LOADING_BANK, "muted"))
 	else
 		bankPage.head:SetText(Skin.Colorize(ns.Sharing() and L.BANK_NONE or L.BANK_OFF, "muted"))
 	end
