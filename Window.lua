@@ -252,7 +252,7 @@ function WandererGuilds_Toggle() if ns.ready then ns.Toggle() end end
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
 	-- (built on Wanderer's API 31: Skin.Window, ChangeEverywhere, the pad marks)
-	if (W.API or 1) < 34 then return W.Print(L.NEEDS_WANDERER) end
+	if (W.API or 1) < 36 then return W.Print(L.NEEDS_WANDERER) end -- (36: the kit's loading screen and figures)
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",
