@@ -61,7 +61,7 @@ local function DrawLog()
 	end
 	logList.empty:SetText(ns.Settings() and ns.Settings().log == false and L.LOG_OFF or L.LOG_EMPTY)
 	-- (nothing yet while the roster or the game's log is on its way: the loading screen, never "empty" too soon)
-	local waiting = logEntries[1] == nil and (ns.Members()[1] == nil or (ns.GameLogWaiting and ns.GameLogWaiting()))
+	local waiting = logEntries[1] == nil and (ns.RosterWaiting() or (ns.GameLogWaiting and ns.GameLogWaiting()))
 	logList.empty:SetShown(logEntries[1] == nil and not waiting)
 	if waiting then logList.loading:Start(L.LOADING_LOG) else logList.loading:Stop() end
 	-- Since your last visit.
@@ -191,7 +191,7 @@ local function DrawGuild()
 		local box, text = part[1], part[2]
 		box.text:SetWidth(half - 16)
 		-- (the roster not read yet: the texts are on their way with it, said so)
-		if text == "" and ns.Members()[1] == nil then
+		if text == "" and ns.RosterWaiting() then
 			Skin.Waiting(box.text, Skin.Colorize(L.LOADING_ROSTER, "muted"))
 		else
 			Skin.Waiting(box.text)
@@ -431,7 +431,7 @@ local function DrawOfficers()
 	idleList.titles[1]:SetText(Caps(mode == "promote" and L.COL_ARRIVED or mode == "banned" and L.COL_ADDED or L.COL_SEEN))
 	idleList.titles[2]:SetText(Caps(mode == "banned" and L.COL_REASON or L.COL_RANK))
 	idleList.empty:SetText(mode == "promote" and L.PROMOTE_NONE:format(PromoteDays()) or mode == "banned" and L.BANNED_NONE or L.IDLE_NONE:format(IdleDays()))
-	local waiting = officerEntries[1] == nil and mode ~= "banned" and ns.Members()[1] == nil
+	local waiting = officerEntries[1] == nil and mode ~= "banned" and ns.RosterWaiting()
 	idleList.empty:SetShown(officerEntries[1] == nil and not waiting)
 	if waiting then idleList.loading:Start(L.LOADING_ROSTER) else idleList.loading:Stop() end
 	local page = officersPage

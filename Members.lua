@@ -349,7 +349,7 @@ local function DrawList()
 		end
 	end
 	-- (a guild with nobody read yet: the roster is on its way, the loading screen, never "no member answers")
-	local waiting = entries[1] == nil and ns.Members()[1] == nil
+	local waiting = entries[1] == nil and ns.RosterWaiting()
 	list.empty:SetShown(entries[1] == nil and not waiting)
 	if waiting then list.loading:Start(L.LOADING_ROSTER) else list.loading:Stop() end
 end

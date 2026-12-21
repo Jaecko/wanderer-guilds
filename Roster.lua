@@ -186,11 +186,22 @@ end
 
 -- The server asked for a fresh roster (its answer: GUILD_ROSTER_UPDATE), never more often than the game allows.
 local askedAt = 0
+local waitFrom -- (when the first ask of this wait went out: the loading state ends ROSTER_WAIT seconds later)
+local ROSTER_WAIT = 15
 function ns.Ask()
 	local now = GetTime and GetTime() or 0
 	if now - askedAt < 10 then return end
 	askedAt = now
+	waitFrom = waitFrom or now
 	U.AskGuildRoster()
+end
+-- Nobody read yet and the roster still within its time to come: the loading screen; past it, the "no member" words.
+function ns.RosterWaiting()
+	if members[1] then
+		waitFrom = nil
+		return false
+	end
+	return waitFrom == nil or (GetTime and GetTime() or 0) - waitFrom < ROSTER_WAIT
 end
 function ns.AskAgainSoon() askedAt = 0 end -- (after a change of ours: a rank, an invitation)
 

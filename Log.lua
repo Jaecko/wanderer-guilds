@@ -81,21 +81,9 @@ end
 
 -- Two reads compared -------------------------------------------------------------------------------------------------
 
-function ns.Compare(complete)
-	if not complete then return end
-	local data = ns.GuildData()
-	-- (the journal turned off: what it knows grows old; turned on again, it learns the guild anew, silently)
-	if not Logging() then
-		if ns.Guild().key then data.stale = true end
-		return
-	end
-	if data.stale then
-		wipe(data.known)
-		wipe(data.gone)
-		data.stale = nil
-	end
+-- The scan itself, apart so that an error in it cannot leave the log unsorted for good (see Compare).
+local function Scan(data)
 	local known, gone = data.known, data.gone
-	sorting = true
 	local first = next(known) == nil
 	local now = Now()
 	local here = {}
@@ -140,9 +128,27 @@ function ns.Compare(complete)
 	local motd = ns.Guild().motd or ""
 	if data.motd ~= nil and data.motd ~= motd and motd ~= "" then Add({ kind = "motd", text = motd }) end
 	data.motd = motd
+end
+
+function ns.Compare(complete)
+	if not complete then return end
+	local data = ns.GuildData()
+	-- (the journal turned off: what it knows grows old; turned on again, it learns the guild anew, silently)
+	if not Logging() then
+		if ns.Guild().key then data.stale = true end
+		return
+	end
+	if data.stale then
+		wipe(data.known)
+		wipe(data.gone)
+		data.stale = nil
+	end
+	sorting = true
+	local ok, err = pcall(Scan, data)
 	sorting = false
 	SortLog(ns.Log())
 	if ns.LogChanged then ns.LogChanged() end
+	if not ok then error(err, 0) end
 end
 
 -- The game's own log ---------------------------------------------------------------------------------------------------
