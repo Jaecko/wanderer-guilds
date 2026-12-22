@@ -43,7 +43,15 @@ function ns.SpecText(spec)
 	return out[1] and table.concat(out, " / ") or nil
 end
 
+-- An attunement said ("mc": Molten Core), nil for one this version does not know.
 local ATTUNE_WORDS = { mc = "ATTUNE_MC", bwl = "ATTUNE_BWL" }
+function ns.AttuneWord(key) return ATTUNE_WORDS[key] and L[ATTUNE_WORDS[key]] or nil end
+
+-- The way to the switch of the sharing, where a page is empty without it.
+local function ShareButton(page)
+	return Skin.SmallButton(page, L.SECTION_SHARE .. "...", function() W.OpenOptions("ext:guild") end, L.SHARE_DESC)
+end
+
 -- Keys and attunements said: item names (as the game knows them), then attunements.
 function ns.KeysText(card)
 	local out = {}
@@ -51,7 +59,7 @@ function ns.KeysText(card)
 		local name = ns.ItemName(id)
 		if name then out[#out + 1] = name end
 	end
-	for _, key in ipairs(card.att or {}) do out[#out + 1] = L[ATTUNE_WORDS[key] or "ATTUNE_MC"] end
+	for _, key in ipairs(card.att or {}) do out[#out + 1] = ns.AttuneWord(key) end
 	return out[1] and table.concat(out, ", ") or nil
 end
 
@@ -59,7 +67,7 @@ end
 
 local function Grid()
 	local settings = Settings()
-	return settings and type(settings.grid) == "string" and settings.grid or ("0"):rep(42)
+	return settings and type(settings.grid) == "string" and #settings.grid == 42 and settings.grid or ("0"):rep(42)
 end
 local function SetGrid(grid)
 	W.ChangeEverywhere(function() if Settings() then Settings().grid = grid end end)
@@ -98,7 +106,10 @@ local function DrawRaids()
 	local raid = settings.raid and true or false
 	page.gridTitle:SetShown(raid)
 	page.grid:SetShown(raid)
+	-- (sharing off: the members' side has nothing to say, but how to turn it on)
 	page.off:SetShown(not sharing)
+	page.share:SetShown(not sharing)
+	for _, piece in ipairs({ page.listTitle, page.best, raidList }) do piece:SetShown(sharing) end
 	if raid then
 		local grid = Grid()
 		for day = 1, DAYS do
@@ -116,9 +127,8 @@ local function DrawRaids()
 		local item = raidEntries[offset + index]
 		if item then
 			local member, card = item.member, item.card
-			local r, g, b = U.ClassColor(member.class)
 			local keys = ns.KeysText(card)
-			row:Fill({ name = member.name, color = r and { r, g, b } or nil, member = member,
+			row:Fill({ name = member.name, color = { U.ClassRGB(member.class) }, member = member,
 				tip = { member.name, { ns.RolesText(card.roles) or L.NO_ROLES, Skin.RGB("soft") }, { ns.SpecText(card.spec) or "", Skin.RGB("soft") },
 					keys and { keys, Skin.RGB("soft") } or nil } }, false,
 				{ roles = Skin.Colorize(ns.RolesText(card.roles) or "", "soft"), level = Skin.Colorize(card.ilvl and tostring(card.ilvl) or "", "label") },
@@ -127,7 +137,7 @@ local function DrawRaids()
 			row:Fill(nil)
 		end
 	end
-	raidList.empty:SetText(sharing and L.RAIDERS_NONE or L.RAIDERS_OFF)
+	raidList.empty:SetText(L.RAIDERS_NONE)
 	-- (members asked for their cards, their answers on the way: the loading screen, not "nobody")
 	local waiting = raidEntries[1] == nil and sharing and ns.ShareWaiting("C")
 	raidList.empty:SetShown(raidEntries[1] == nil and not waiting)
@@ -137,7 +147,8 @@ local function DrawRaids()
 	for at = 1, math.min(3, #best) do
 		words[#words + 1] = L.BEST_SLOT:format(L["DAY_" .. best[at].day], best[at].hour, best[at].count)
 	end
-	page.best:SetText(words[1] and (L.BEST_SLOTS .. " " .. table.concat(words, "   ")) or Skin.Colorize(L.BEST_NONE, "muted"))
+	-- (a line kept while the answers come: the list under it does not jump)
+	page.best:SetText(words[1] and (L.BEST_SLOTS .. " " .. table.concat(words, "   ")) or waiting and " " or Skin.Colorize(L.BEST_NONE, "muted"))
 end
 
 local function Cell(parent, day, hour)
@@ -185,6 +196,7 @@ function ns.BuildRaids(page)
 				settings.roles = on and (roles .. letter) or roles
 			end)
 			ns.CardChanged()
+			ns.DrawSoon()
 		end, L.ROLES_TIP)
 		check:SetPoint("TOPLEFT", previous or page.raid, previous and "TOPRIGHT" or "BOTTOMLEFT", previous and 18 or 0, previous and 0 or -10)
 		page.roles[letter] = check
@@ -216,13 +228,15 @@ function ns.BuildRaids(page)
 	page.off = Skin.Text(page, "GameTooltipTextSmall", "warn")
 	page.off:SetJustifyH("LEFT")
 	page.off:SetText(L.SHARE_OFF_HINT)
+	page.share = ShareButton(page)
+	page.share:SetPoint("TOPLEFT", page.off, "BOTTOMLEFT", 0, -10)
 	-- The raiders.
 	page.listTitle = Skin.Caps(page, L.SECTION_RAIDERS, "kicker")
 	page.best = Skin.Text(page, "GameTooltipTextSmall", "soft")
 	page.best:SetJustifyH("LEFT")
 	raidList = Skin.Table(page, {
-		width = 360, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER,
-		columns = { { key = "roles", title = L.COL_ROLES, width = 120, justify = "LEFT", grow = 1, drop = 2 }, { key = "level", title = L.COL_ILVL, width = 50, drop = 1 } },
+		width = 360, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER, nameLeast = 100, rowHeight = Skin.ROW.normal + 4,
+		columns = { { key = "roles", title = L.COL_ROLES, width = 120, justify = "LEFT", grow = 1, drop = 1 }, { key = "level", title = L.COL_ILVL, width = 50, drop = 2 } },
 		-- (a click: the member's character sheet, their gear for the loot)
 		onClick = function(entry) if entry.member then ns.OpenSheet(entry.member.full) end end,
 		onDraw = DrawRaids,
@@ -233,8 +247,8 @@ function ns.BuildRaids(page)
 		local width, height = self:GetWidth() or 700, self:GetHeight() or 400
 		local x = math.min(LEFT_W + 20, math.floor(width * 0.55))
 		page.off:ClearAllPoints()
-		page.off:SetPoint("TOPLEFT", page.raid:IsShown() and (Settings() and Settings().raid and page.grid or page.roles.T) or page.title, "BOTTOMLEFT", 0, -12)
-		page.off:SetWidth(x - 20)
+		page.off:SetPoint("TOPLEFT", page, "TOPLEFT", x, 0)
+		page.off:SetWidth(width - x)
 		page.listTitle:ClearAllPoints()
 		page.listTitle:SetPoint("TOPLEFT", page, "TOPLEFT", x, 0)
 		page.best:ClearAllPoints()
@@ -271,28 +285,34 @@ local function DrawBank()
 	for index, row in ipairs(bankList.rows) do
 		local item = bankEntries[offset + index]
 		if item then
-			row:Fill({ name = item.name, icon = U.ItemIcon and U.ItemIcon(item.id) or nil, quality = U.ItemQuality and U.ItemQuality(item.id) or nil,
+			row:Fill({ name = item.name, icon = U.ItemIcon(item.id), quality = U.ItemQuality(item.id),
 				link = "item:" .. item.id }, false,
-				{ count = Skin.Colorize("x" .. item.count, "soft"), tab = Skin.Colorize(item.tabName ~= "" and item.tabName or L.TAB_NUMBER:format(item.tab), "label") })
+				{ count = Skin.Colorize("×" .. item.count, "soft"), tab = Skin.Colorize(item.tabName ~= "" and item.tabName or L.TAB_NUMBER:format(item.tab), "label") })
 		else
 			row:Fill(nil)
 		end
 	end
-	-- (a member asked for the bank they saw, its answer on the way: said so; else the dots stopped before the words)
-	local bankWaiting = not (bank or higher) and ns.Sharing() and ns.ShareWaiting("B")
-	if not bankWaiting then Skin.Waiting(bankPage.head) end
+	-- (a member asked for the bank they saw, its answer on the way: the loading screen; the search and the list only when
+	-- there is something in them, or on its way)
+	local sharing = ns.Sharing()
+	local bankWaiting = not bank and sharing and ns.ShareWaiting("B")
+	local seen = bank ~= nil and not higher
+	bankSearch:SetShown(seen)
+	bankList:SetShown(seen or bankWaiting)
+	bankPage.share:SetShown(not bank and not sharing)
+	if bankWaiting then bankList.loading:Start(L.LOADING_BANK) else bankList.loading:Stop() end
 	local seenBy = bank and bank.by and U.ClassName(bank.by, ns.Member(bank.by) and ns.Member(bank.by).class)
 	if higher then
 		bankPage.head:SetText(Skin.Colorize(L.BANK_HIGHER, "muted"))
 	elseif bank then
 		bankPage.head:SetText(L.BANK_SEEN:format(seenBy or "?", U.AgoWords(math.max(60, (time and time() or 0) - (bank.t or 0)))))
 	elseif bankWaiting then
-		Skin.Waiting(bankPage.head, Skin.Colorize(L.LOADING_BANK, "muted"))
+		bankPage.head:SetText(" ")
 	else
-		bankPage.head:SetText(Skin.Colorize(ns.Sharing() and L.BANK_NONE or L.BANK_OFF, "muted"))
+		bankPage.head:SetText(Skin.Colorize(sharing and L.BANK_NONE or L.BANK_OFF, "muted"))
 	end
-	bankList.empty:SetText(bank and not higher and L.BANK_EMPTY_SEARCH or "")
-	bankList.empty:SetShown(bankEntries[1] == nil and bank ~= nil and not higher)
+	bankList.empty:SetText(L.BANK_EMPTY_SEARCH)
+	bankList.empty:SetShown(bankEntries[1] == nil and seen)
 end
 
 function ns.BuildBank(page)
@@ -301,6 +321,8 @@ function ns.BuildBank(page)
 	page.head:SetJustifyH("LEFT")
 	page.head:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
 	page.head:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+	page.share = ShareButton(page)
+	page.share:SetPoint("TOPLEFT", page.head, "BOTTOMLEFT", 0, -10)
 	bankSearch = Skin.CreateInput(page, nil, 40, { hint = L.BANK_SEARCH_HINT, onChange = function(input)
 		bankQuery = input:GetText() or ""
 		bankList.offset = 0
@@ -310,11 +332,13 @@ function ns.BuildBank(page)
 	bankSearch:SetWidth(260)
 	bankList = Skin.Table(page, {
 		width = 600, rows = 10, most = 40, nameTitle = L.COL_ITEM,
-		columns = { { key = "count", title = L.COL_COUNT, width = 60 }, { key = "tab", title = L.COL_TAB, width = 140, justify = "LEFT", drop = 1 } },
+		columns = { { key = "count", title = L.COL_COUNT, width = 60 }, { key = "tab", title = L.COL_TAB, width = 140, justify = "LEFT", grow = 1, drop = 1 } },
 		onClick = function(entry) if entry.link then U.ItemClick(entry.link) end end,
 		onDraw = DrawBank,
 	})
 	bankList:SetPoint("TOPLEFT", bankSearch, "BOTTOMLEFT", 0, -12)
+	bankList.loading = Skin.Loading(bankList)
+	bankList.loading:SetPoint("TOP", bankList, "TOP", 0, -50)
 	function page:Fit()
 		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
 		bankList:Resize(width, height - 24 - 10 - 24 - 12)

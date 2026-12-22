@@ -31,8 +31,22 @@ function ns.MyFull()
 	return me and me.full or nil
 end
 
--- "Name-Realm": "Name".
-function ns.Short(full) return type(full) == "string" and (full:match("^([^%-]+)") or full) or nil end
+-- The lowest rank of the guild (the ranks counted from 0; -1: not read yet).
+function ns.LowestRank()
+	local lowest = -1
+	for at in pairs(guild.ranks) do lowest = math.max(lowest, at) end
+	return lowest
+end
+
+-- Whether the game lets you move a member one rank up or down: only those under you, never up to your own rank, never
+-- under the lowest.
+function ns.CanRank(member, up)
+	local mine = guild.rankIndex
+	if not (member and mine) or member.full == ns.MyFull() or member.rankIndex >= 99 then return false end
+	if up then return guild.can.promote and member.rankIndex > mine + 1 or false end
+	local lowest = ns.LowestRank()
+	return guild.can.demote and member.rankIndex > mine and (lowest < 0 or member.rankIndex < lowest) or false
+end
 
 local function Text(value)
 	value = Clean(value)
@@ -96,6 +110,28 @@ end
 -- Mains chosen by hand for this guild (Log.lua keeps them): full name -> the main's full name.
 local function Links() return ns.GuildData and ns.GuildData().mains or {} end
 
+-- Characters naming each other as main (two notes, a longer ring): one of them is the main, or the player would have
+-- none and leave every count. The one another was surely linked to (by hand, by a card), else the highest level, the
+-- best rank, the first name.
+local function BreakRing(member, sure)
+	local ring, seen, at = {}, {}, member
+	while at and not seen[at] do
+		seen[at] = true
+		ring[#ring + 1] = at
+		at = at.main
+	end
+	if at ~= member then return end
+	local wanted = {}
+	for _, one in ipairs(ring) do if sure[one] then wanted[one.main] = true end end
+	table.sort(ring, function(a, b)
+		if (wanted[a] or false) ~= (wanted[b] or false) then return wanted[a] or false end
+		if a.level ~= b.level then return a.level > b.level end
+		if a.rankIndex ~= b.rankIndex then return a.rankIndex < b.rankIndex end
+		return a.full < b.full
+	end)
+	ring[1].main = nil
+end
+
 local function Alts()
 	local folded = {}
 	for _, member in ipairs(members) do
@@ -110,18 +146,18 @@ local function Alts()
 			for _, full in ipairs(card.chars) do if full ~= card.main then declared[full] = card.main end end
 		end
 	end
+	local sure = {}
 	for _, member in ipairs(members) do
 		local chosen = links[member.full]
-		local main = chosen and byName[chosen] or nil
-		if chosen == false then main = nil
-		elseif not main then main = (declared[member.full] and byName[declared[member.full]]) or MainFromNote(member, folded) end
+		local main = chosen and byName[chosen] or (declared[member.full] and byName[declared[member.full]]) or nil
+		sure[member] = main ~= nil and main ~= member or nil
+		main = main or MainFromNote(member, folded)
 		member.main = main ~= member and main or nil
 	end
-	-- (a main that is itself another's alt: the one above it, once; never a loop)
+	for _, member in ipairs(members) do if member.main then BreakRing(member, sure) end end
+	-- (a main that is itself another's alt: the one above it)
 	for _, member in ipairs(members) do
-		local main = member.main
-		if main and main.main and main.main ~= member then member.main = main.main end
-		if member.main == member then member.main = nil end
+		while member.main and member.main.main do member.main = member.main.main end
 	end
 	for _, member in ipairs(members) do
 		local main = member.main
@@ -144,6 +180,9 @@ function ns.Read()
 	guild.complete = false
 	if not ns.InGuild() then
 		guild.name, guild.key, guild.total, guild.online = nil, nil, 0, 0
+		guild.motd, guild.info, guild.rank, guild.rankIndex = nil, nil, nil, nil
+		wipe(guild.ranks)
+		wipe(guild.can)
 		ns.Changed.Fire()
 		return false
 	end
@@ -240,11 +279,14 @@ end
 -- Init --------------------------------------------------------------------------------------------------------------
 
 function ns.InitRoster()
+	-- (turned off: nothing read, nothing kept; read again once turned on, Window.lua's refresh)
 	local readSoon = U.Debounce(0.5, function()
+		if not ns.On() then return ns.KnownIsOld() end
 		local complete = ns.Read()
 		if ns.Compare then ns.Compare(complete) end
 		if complete and ns.SampleHours then ns.SampleHours(ns.Guild().online) end
 	end)
+	ns.ReadSoon = readSoon
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "GUILD_RANKS_UPDATE", "GUILD_MOTD" }) do
 		pcall(events.RegisterEvent, events, event)
@@ -258,6 +300,6 @@ function ns.InitRoster()
 	C_Timer.NewTicker(ns.ASK_EVERY, function()
 		if ns.WindowShown and ns.WindowShown() then ns.Ask() end
 	end)
-	ns.Ask()
+	if ns.On() then ns.Ask() end
 	readSoon()
 end

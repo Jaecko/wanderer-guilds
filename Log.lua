@@ -43,7 +43,17 @@ function ns.GuildData()
 	local data = type(guilds[key]) == "table" and guilds[key] or {}
 	guilds[key] = data
 	for _, field in ipairs({ "log", "known", "gone", "mains", "banned", "hours" }) do data[field] = type(data[field]) == "table" and data[field] or {} end
+	-- (a main's field emptied was once kept as "none at all": it means "as their note says" now)
+	if not data.mainsRead then
+		for full, main in pairs(data.mains) do if main == false then data.mains[full] = nil end end
+		data.mainsRead = true
+	end
 	return data
+end
+
+-- The addon turned off: what is known of every guild grows old. Turned on again, it is learnt anew, silently (Compare).
+function ns.KnownIsOld()
+	for _, data in pairs(Account().guilds) do if type(data) == "table" then data.stale = true end end
 end
 
 function ns.Log() return ns.GuildData().log end
@@ -74,6 +84,17 @@ local function Near(kind, who, t)
 	return nil
 end
 
+-- Our latest entry about a member among one or two kinds: what a new read is compared with, so that leaving and
+-- coming back (or going down a rank and up again) within hours is written each time.
+local function Latest(who, kind, other)
+	local found
+	for _, entry in ipairs(ns.Log()) do
+		if entry.who == who and (entry.kind == kind or entry.kind == other) and (not found or (entry.t or 0) >= (found.t or 0)) then found = entry end
+	end
+	return found
+end
+local function Said(entry, kind, t) return entry ~= nil and entry.kind == kind and math.abs((entry.t or 0) - t) <= MATCH_HOURS * 3600 end
+
 local function Logging()
 	local settings = ns.Settings()
 	return settings and settings.enabled and settings.log ~= false
@@ -94,14 +115,14 @@ local function Scan(data)
 		local was = known[full]
 		if not was then
 			known[full] = { rank = member.rankIndex, level = member.level, class = member.class, joined = not first and now or nil }
-			if not first and not Near("join", full, now) then
+			if not first and not Said(Latest(full, "join", "leave"), "join", now) then
 				Add({ kind = "join", who = full, class = member.class })
 				ns.BannedSeen(full, "BANNED_JOINED")
 			end
 		else
 			if was.rank ~= member.rankIndex and was.rank then
-				local entry = Near("rank", full, now)
-				if not (entry and entry.to == member.rank) then
+				local entry = Latest(full, "rank")
+				if not (Said(entry, "rank", now) and entry.to == member.rank) then
 					Add({ kind = "rank", who = full, class = member.class, from = ns.Guild().ranks[was.rank] or "", to = member.rank,
 						up = member.rankIndex < was.rank })
 				end
@@ -118,7 +139,7 @@ local function Scan(data)
 			if gone[full] >= GONE_READS then
 				known[full], gone[full] = nil, nil
 				if ns.ForgetCard then ns.ForgetCard(full) end -- (the card of one who left is not kept)
-				if not Near("leave", full, now) then
+				if not Said(Latest(full, "join", "leave"), "leave", now) then
 					Add({ kind = "leave", who = full, class = was.class, from = ns.Guild().ranks[was.rank or -1] or "" })
 				end
 			end
@@ -130,12 +151,26 @@ local function Scan(data)
 	data.motd = motd
 end
 
+-- The journal off: a banned player's arrival is still told, against who was there at the last read.
+local function WatchBanned(data)
+	local present = {}
+	for _, member in ipairs(ns.Members()) do
+		present[member.full] = true
+		if data.present and not data.present[member.full] then ns.BannedSeen(member.full, "BANNED_JOINED") end
+	end
+	data.present = present
+end
+
 function ns.Compare(complete)
 	if not complete then return end
 	local data = ns.GuildData()
 	-- (the journal turned off: what it knows grows old; turned on again, it learns the guild anew, silently)
 	if not Logging() then
-		if ns.Guild().key then data.stale = true end
+		if ns.Guild().key then
+			data.stale = true
+			local settings = ns.Settings()
+			if settings and settings.enabled then WatchBanned(data) end
+		end
 		return
 	end
 	if data.stale then
@@ -143,6 +178,7 @@ function ns.Compare(complete)
 		wipe(data.gone)
 		data.stale = nil
 	end
+	data.present = nil
 	sorting = true
 	local ok, err = pcall(Scan, data)
 	sorting = false
@@ -284,7 +320,7 @@ end
 -- Players you do not want back, with your reason, kept for this guild on this computer only (never sent, never shared).
 -- A quiet notice when one joins the guild again or whispers you; the guild invitation refuses them.
 
-local function BanKey(name) return U.Fold(ns.Short(name) or "") end
+local function BanKey(name) return U.Fold(U.ShortName(name) or "") end
 
 function ns.Banned(name)
 	if type(name) ~= "string" or name == "" then return nil end
@@ -294,7 +330,7 @@ end
 function ns.Ban(name, reason)
 	name = strtrim(name or "")
 	if name == "" then return end
-	ns.GuildData().banned[BanKey(name)] = { name = ns.Short(name), reason = strtrim(reason or ""), t = Now() }
+	ns.GuildData().banned[BanKey(name)] = { name = U.ShortName(name), reason = strtrim(reason or ""), t = Now() }
 	if ns.LogChanged then ns.LogChanged() end
 end
 
@@ -320,12 +356,8 @@ function ns.BannedSeen(name, words)
 	if told[key] and Now() - told[key] < 60 then return end
 	told[key] = Now()
 	local text = L[words]:format(item.name) .. (item.reason ~= "" and ("\n" .. L.BANNED_REASON:format(item.reason)) or "")
-	if W.Toast then
-		W.Toast(L.BANNED_TITLE, text, { kicker = L.ADDON, corner = true, duration = 8, tone = "red", kind = "guildBanned",
-			kindName = L.BANNED_KIND, onClick = function() if ns.Open then ns.Open("officers") end end })
-	else
-		W.Print(text)
-	end
+	W.Toast(L.BANNED_TITLE, text, { kicker = L.ADDON, corner = true, duration = 8, tone = "red", kind = "guildBanned",
+		kindName = L.BANNED_KIND, onClick = function() ns.Open("officers") end })
 end
 
 -- The guild's hours ---------------------------------------------------------------------------------------------------

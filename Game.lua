@@ -30,7 +30,7 @@ end
 
 local function Window() return ns.Window and ns.Window() end
 function ns.SecureOver(under, name, what, after) return Skin.SecureOver(Window(), under, name, what, after) end
-function ns.Carrier() return Skin.SecureCarrier(Window()) end -- (tests)
+function ns.Carrier() return Skin.SecureCarrier(Window()) end
 
 -- Our button's own click, when no secure button took it (a fight, a controller): what to do instead.
 function ns.SecureSaid()
@@ -40,10 +40,17 @@ end
 
 -- The game's window --------------------------------------------------------------------------------------------------
 
--- Our button that opens the game's guild window (a controller presses the game's own key for it).
-function ns.GameButton(under, name)
+-- Our buttons moved under their secure ones: those follow, or go.
+function ns.PlaceSecure()
+	local carrier = Window() and ns.Carrier()
+	if carrier then carrier:Place() end
+end
+
+-- Our button that opens the game's guild window (a controller presses the game's own key for it). inSight(): asked for a
+-- button in an area that scrolls.
+function ns.GameButton(under, name, inSight)
 	return ns.SecureOver(under, name, function()
-		local target = ns.GameOpener()
+		local target = (not inSight or inSight()) and ns.GameOpener()
 		return target and { "click", target } or nil
 	end)
 end
@@ -58,8 +65,7 @@ end
 function ns.RankButton(under, up)
 	return ns.SecureOver(under, up and "WandererGuildsPromote" or "WandererGuildsDemote", function()
 		local member = ns.CardMember and ns.CardMember()
-		local can = ns.Guild().can
-		if not (member and ((up and can.promote) or (not up and can.demote))) then return nil end
+		if not ns.CanRank(member, up) then return nil end
 		return { "macro", (up and "/gpromote " or "/gdemote ") .. member.full }
 	end, function() ns.AskAgainSoon() C_Timer.After(1, ns.Ask) end)
 end

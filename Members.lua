@@ -16,7 +16,7 @@ local Clean, Safe = U and U.Clean, U and U.Safe
 
 local LIST_SHARE = 0.57 -- of the page's width, for the list
 local GAP = 18
-local TOOLS = 34 -- the search's line
+local SQUARE = 22 -- a piece of gear and the gap after it, on the card
 
 local page, list, card, search, rankBox, classBox, offlineCheck, placeBox
 local query, rankChosen, classChosen, placeChosen = "", -1, "", 0
@@ -49,8 +49,7 @@ end
 -- A dungeon or raid of the world and its levels (Wanderer's own data): who can come.
 local function Places()
 	local choices = { { id = 0, label = L.EVERY_PLACE } }
-	local all = W.ZoneLevels and W.ZoneLevels() or {}
-	for _, place in ipairs(type(all) == "table" and all or {}) do
+	for _, place in ipairs(W.ZoneLevels() or {}) do
 		if (place.kind == "dungeon" or place.kind == "raid") and place.low then
 			local name = U.AreaName(place.area)
 			if name then choices[#choices + 1] = { id = place.area, label = L.PLACE_LEVELS:format(name, place.low, place.high or place.low), low = place.low } end
@@ -63,8 +62,8 @@ local function Places()
 	return choices
 end
 local function PlaceLevels()
-	local place = placeChosen ~= 0 and W.ZoneLevels and W.ZoneLevels(placeChosen)
-	if type(place) ~= "table" or not place.low then return nil end
+	local place = placeChosen ~= 0 and W.ZoneLevels(placeChosen)
+	if not (place and place.low) then return nil end
 	return place.low, place.high or place.low
 end
 
@@ -79,7 +78,7 @@ local function MyNote(member)
 	local notes = ns.OwnNotes()
 	return (member.guid and notes[member.guid]) or notes[member.full]
 end
-ns.MyNote = MyNote
+
 local function SetMyNote(member, text)
 	text = text and strtrim(text) or ""
 	local notes = ns.OwnNotes()
@@ -122,7 +121,7 @@ function ns.AskMain(member)
 	local now = member.main and member.main.full or ""
 	Skin.AskText(L.MAIN_ASK:format(member.name), now, function(text)
 		text = strtrim(text or "")
-		if text == "" then return ns.SetMain(member.full, false) end
+		if text == "" then return ns.SetMain(member.full, nil) end
 		local main = ns.Member(text)
 		if not main or main == member then return W.Print(L.MAIN_UNKNOWN:format(text)) end
 		ns.SetMain(member.full, main.full)
@@ -139,13 +138,19 @@ function ns.CanWriteNote(public)
 	return not refused and ((public and can.editPublic) or (not public and can.editOfficer)) and true or false
 end
 
+-- (one listener for all the notes written; heard while one is on its way)
+local heard
+local writing = 0
 local function WriteNote(member, text, public)
-	local heard = CreateFrame("Frame")
+	if not heard then
+		heard = CreateFrame("Frame")
+		heard:SetScript("OnEvent", function(_, _, addon)
+			if addon == "WandererGuilds" or addon == "Wanderer" then refused = true end
+		end)
+	end
 	heard:RegisterEvent("ADDON_ACTION_BLOCKED")
 	heard:RegisterEvent("ADDON_ACTION_FORBIDDEN")
-	heard:SetScript("OnEvent", function(_, _, addon)
-		if addon == "WandererGuilds" or addon == "Wanderer" then refused = true end
-	end)
+	writing = writing + 1
 	local set = C_GuildInfo and C_GuildInfo.SetNote
 	if set and member.guid then
 		pcall(set, member.guid, text, public)
@@ -154,7 +159,8 @@ local function WriteNote(member, text, public)
 		if old then pcall(old, member.index, text) else refused = true end
 	end
 	C_Timer.After(0.5, function()
-		heard:UnregisterAllEvents()
+		writing = writing - 1
+		if writing == 0 then heard:UnregisterAllEvents() end
 		if refused then W.Print(L.NOTES_REFUSED) else ns.AskAgainSoon() ns.Ask() end
 		ns.DrawSoon()
 	end)
@@ -178,16 +184,7 @@ function ns.CopyMembers()
 	Skin.ShowCopy(L.COPY_LIST_PROMPT:format(#lines - 1), table.concat(lines, "\n"))
 end
 
--- The members page narrowed to a dungeon or raid (Wanderer Adventures: "In the guild"): its levels, online first.
-function ns.ShowPlace(area)
-	if ns.Open then ns.Open("members") end
-	placeChosen = tonumber(area) or 0
-	query, rankChosen, classChosen = "", -1, ""
-	if search then search:SetText("") end
-	Refilter()
-end
-
--- How many online members are between two levels, or can come to a place (its levels); for the other addons.
+-- How many online members are between two levels (for the other addons).
 function ns.CountBetween(low, high)
 	low, high = tonumber(low), tonumber(high)
 	if not (low and high) then return nil end
@@ -197,11 +194,7 @@ function ns.CountBetween(low, high)
 	end
 	return count
 end
-function ns.CountFor(area)
-	local place = W.ZoneLevels and W.ZoneLevels(tonumber(area))
-	if type(place) ~= "table" or not place.low then return nil end
-	return ns.CountBetween(place.low, place.high or place.low)
-end
+
 
 -- The members page on a span of levels (Wanderer Adventures' place, which knows its levels but not its zone): the search.
 function ns.ShowLevels(low, high)
@@ -288,8 +281,8 @@ local function Gather()
 	return out, hidden
 end
 
--- A row's note under its name, the name lifted a little.
-local function Dress(row)
+-- A row's note under its name, the name lifted a little (the blacklist's rows too: Pages.lua).
+function ns.DressRow(row)
 	if row.note then return end
 	row.note = Skin.Text(row, "GameTooltipTextSmall", "muted")
 	row.note:SetJustifyH("LEFT")
@@ -298,16 +291,21 @@ local function Dress(row)
 	row.note:SetPoint("RIGHT", row.name, "RIGHT", 0, 0)
 end
 
-local function Lift(row, by)
-	for at = 1, row.name:GetNumPoints() do
-		local point, relative, relativePoint, x, y = row.name:GetPoint(at)
-		if point then row.name:SetPoint(point, relative, relativePoint, x, (y or 0) + by) end
-	end
+-- The note of a row just filled, or none ("").
+function ns.RowNote(row, words)
+	row.note:SetText(words)
+	row.note:SetShown(words ~= "")
+	if words == "" then return end
+	local by = math.floor(6 * math.max(1, Skin.TextScale()) + 0.5)
+	-- (all read before any is set: setting one may change their order)
+	local points = {}
+	for at = 1, row.name:GetNumPoints() do points[at] = { row.name:GetPoint(at) } end
+	for _, point in ipairs(points) do row.name:SetPoint(point[1], point[2], point[3], point[4], (point[5] or 0) + by) end
 end
 
 local function MemberTip(member)
 	local lines = { U.ClassName(member.full, member.class) }
-	lines[#lines + 1] = { L.LEVEL_CLASS:format(member.level, member.className), Skin.RGB("soft") }
+	lines[#lines + 1] = { L.LEVEL_CLASS:format(member.level, member.className) .. (member.rank ~= "" and U.SEPARATOR .. member.rank or ""), Skin.RGB("soft") }
 	local where, tone = ns.Where(member)
 	lines[#lines + 1] = { where, Skin.RGB(tone == "good" and "good" or tone == "bad" and "bad" or tone == "warn" and "warn" or "soft") }
 	if member.note ~= "" then lines[#lines + 1] = { L.PUBLIC_NOTE .. ": " .. member.note, Skin.RGB("text") } end
@@ -329,7 +327,7 @@ local function DrawList()
 	if not list then return end
 	local offset = list:Clamp(#entries)
 	for index, row in ipairs(list.rows) do
-		Dress(row)
+		ns.DressRow(row)
 		local entry = entries[offset + index]
 		local member = entry and entry.member
 		if member then
@@ -343,30 +341,41 @@ local function DrawList()
 				{ level = Skin.Colorize(tostring(member.level), "soft"), where = Skin.Colorize(where, role), rank = Skin.Colorize(member.rank, "label") })
 			local under = member.note
 			if under == "" and member.main then under = L.ALT_OF:format(member.main.name) end
-			row.note:SetText(under)
-			row.note:SetShown(under ~= "")
-			if under ~= "" then Lift(row, math.floor(6 * math.max(1, Skin.TextScale()) + 0.5)) end
+			ns.RowNote(row, under)
 		else
 			row:Fill(entry and { header = entry.header } or nil)
-			row.note:Hide()
+			ns.RowNote(row, "")
 		end
 	end
-	-- (a guild with nobody read yet: the roster is on its way, the loading screen, never "no member answers")
+	-- (a guild with nobody read yet: the roster is on its way, the loading screen, never "no member answers"; still
+	-- nobody after that: the roster is late, which is no fault of the search)
 	local waiting = entries[1] == nil and ns.RosterWaiting()
+	list.empty:SetText(ns.Members()[1] and L.MEMBERS_EMPTY or L.ROSTER_LATE)
 	list.empty:SetShown(entries[1] == nil and not waiting)
 	if waiting then list.loading:Start(L.LOADING_ROSTER) else list.loading:Stop() end
 end
 
 -- The card --------------------------------------------------------------------------------------------------------
 
-local function Box(parent, label)
+-- A box with its title and its words (the card's notes, the guild's page): box:Put(words, x, y, width, more) writes and
+-- places it, as tall as its words and what more needs under them; the height it took.
+function ns.TextBox(parent, label)
 	local box = Skin.Panel(parent)
-	box.label = Skin.Caps(box, label)
+	box.label = Skin.Caps(box, label, "kicker")
 	box.label:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -6)
 	box.text = Skin.Text(box, "GameTooltipText", "text")
 	box.text:SetJustifyH("LEFT")
 	box.text:SetJustifyV("TOP")
 	box.text:SetPoint("TOPLEFT", box.label, "BOTTOMLEFT", 0, -3)
+	function box:Put(words, x, y, width, more)
+		self.text:SetWidth(width - 16)
+		if words then self.text:SetText(words) end
+		local tall = 6 + self.label:GetStringHeight() + 3 + self.text:GetStringHeight() + 8 + (more or 0)
+		self:ClearAllPoints()
+		self:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+		self:SetSize(width, tall)
+		return tall
+	end
 	return box
 end
 
@@ -383,37 +392,40 @@ end
 
 local function BuildCard(parent)
 	card = CreateFrame("Frame", nil, parent)
-	-- (a window made very low: what does not fit is cut at the card's foot, the actions on top always seen)
-	card:SetClipsChildren(true)
+	-- (the name and the actions always seen, the rest scrolls under them)
+	card.body = Skin.Scroller(card, { inside = true })
+	card.body:EnableMouse(true)
+	card.body.padTip = true
+	local body = card.body.canvas
 	card.name = Skin.Text(card, "GameFontNormalLarge", "gold")
 	card.name:SetJustifyH("LEFT")
 	card.name:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
 	card.sub = Skin.Text(card, "GameTooltipTextSmall", "soft")
 	card.sub:SetJustifyH("LEFT")
 	card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -4)
-	card.notesTitle = Skin.Caps(card, L.SECTION_NOTES, "kicker")
-	card.boxes = { public = Box(card, L.PUBLIC_NOTE), officer = Box(card, L.OFFICER_NOTE), mine = Box(card, L.MY_NOTE_LONG) }
-	card.guildTitle = Skin.Caps(card, L.SECTION_IN_GUILD, "kicker")
-	card.lines = { rank = Line(card), joined = Line(card), chars = Line(card) }
+	card.notesTitle = Skin.Caps(body, L.SECTION_NOTES, "kicker")
+	card.boxes = { public = ns.TextBox(body, L.PUBLIC_NOTE), officer = ns.TextBox(body, L.OFFICER_NOTE), mine = ns.TextBox(body, L.MY_NOTE_LONG) }
+	card.guildTitle = Skin.Caps(body, L.SECTION_IN_GUILD, "kicker")
+	card.lines = { rank = Line(body), joined = Line(body), chars = Line(body) }
 	card.lines.rank.key:SetText(L.LINE_RANK)
 	card.lines.joined.key:SetText(L.LINE_JOINED)
 	card.lines.chars.key:SetText(L.LINE_CHARACTERS)
 	-- What the member shares with the guild (Share.lua): their own card.
-	card.sharedTitle = Skin.Caps(card, L.SECTION_SHARED, "kicker")
+	card.sharedTitle = Skin.Caps(body, L.SECTION_SHARED, "kicker")
 	card.shared = {}
 	for _, key in ipairs({ "roles", "spec", "raids", "gear", "keys", "quests", "recipes" }) do
-		card.shared[key] = Line(card)
+		card.shared[key] = Line(body)
 		card.shared[key].key:SetText(L["SHARED_" .. key:upper()])
 	end
 	card.gear = {}
 	for index = 1, 17 do
-		local icon = Skin.Icon(card, 20)
+		local icon = Skin.Icon(body, SQUARE - 2)
 		icon:EnableMouse(true)
 		icon.padTip = true
 		Skin.ItemTooltip(icon, function(self) return self.link end, "ANCHOR_RIGHT")
 		card.gear[index] = icon
 	end
-	card.sharedNone = Skin.Text(card, "GameTooltipTextSmall", "muted")
+	card.sharedNone = Skin.Text(body, "GameTooltipTextSmall", "muted")
 	card.sharedNone:SetJustifyH("LEFT")
 	local function Current() return ns.CardMember() end
 	card.whisper = Skin.SmallButton(card, L.WHISPER, function() ns.Whisper(Current()) end, nil, 24)
@@ -434,23 +446,21 @@ local function BuildCard(parent)
 	card.empty:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
 	card.empty:SetJustifyH("LEFT")
 	card.empty:SetText(L.CARD_EMPTY)
-	for _, button in ipairs({ card.sheet, card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game }) do
-		if button.Fit then button:Fit() end
-	end
 end
 
--- The member's shared card under the rest: each line only when they share it; their gear in squares.
+-- The member's shared card under the rest: each line only when they share it; their gear in squares. The height reached.
 local function DrawShared(member, y, width, keyWidth)
+	local body = card.body.canvas
 	local shared = ns.Card(member.full)
 	if member.full == ns.MyFull() and ns.Sharing() then shared = ns.MyCard() end
 	y = y - 10
 	card.sharedTitle:ClearAllPoints()
-	card.sharedTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+	card.sharedTitle:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 	card.sharedTitle:SetShown(true)
 	y = y - 18
 	if not shared then
 		card.sharedNone:ClearAllPoints()
-		card.sharedNone:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+		card.sharedNone:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 		card.sharedNone:SetWidth(width)
 		card.sharedNone:SetText(L.SHARED_NONE)
 		card.sharedNone:Show()
@@ -480,12 +490,13 @@ local function DrawShared(member, y, width, keyWidth)
 			line.value:SetText(value)
 			local tall = math.max(line.key:GetStringHeight(), line.value:GetStringHeight())
 			line:ClearAllPoints()
-			line:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+			line:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 			line:SetSize(width, tall)
 			y = y - tall - 4
 			-- (the gear: a square for each piece worn, its tooltip the game's)
 			if key == "gear" and shared.gear then
 				local at = 0
+				local perRow = Skin.Within(math.floor((width - keyWidth + 2) / SQUARE), 1, 9)
 				for slot = 1, 18 do
 					local item = shared.gear[slot]
 					if item and at < #card.gear then
@@ -495,17 +506,17 @@ local function DrawShared(member, y, width, keyWidth)
 						icon.link = "item:" .. item
 						icon:Set(U.ItemIcon(id), U.ItemQuality(id))
 						icon:ClearAllPoints()
-						icon:SetPoint("TOPLEFT", card, "TOPLEFT", keyWidth + ((at - 1) % 9) * 22, y - math.floor((at - 1) / 9) * 22)
+						icon:SetPoint("TOPLEFT", body, "TOPLEFT", keyWidth + ((at - 1) % perRow) * SQUARE, y - math.floor((at - 1) / perRow) * SQUARE)
 						icon:Show()
 					end
 				end
-				if at > 0 then y = y - math.ceil(at / 9) * 22 - 4 end
+				if at > 0 then y = y - math.ceil(at / perRow) * SQUARE - 4 end
 			end
 		end
 	end
 	if shared.got then
 		card.sharedNone:ClearAllPoints()
-		card.sharedNone:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+		card.sharedNone:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 		card.sharedNone:SetWidth(width)
 		card.sharedNone:SetText(L.SHARED_UPDATED:format(U.AgoWords(math.max(60, (time and time() or 0) - (shared.t or shared.got)))))
 		card.sharedNone:Show()
@@ -529,11 +540,14 @@ local function DrawCard()
 	for _, line in pairs(card.shared) do line:SetShown(false) end
 	for _, icon in ipairs(card.gear) do icon:Hide() end
 	for _, button in ipairs({ card.up, card.down, card.game, card.editPublic, card.editOfficer }) do button:SetShown(false) end
-	if not member then return end
+	card.body:SetShown(shown)
+	if not member then
+		card.shownFor = nil
+		return card.body:SetTotal(0)
+	end
 	local can = ns.Guild().can
-	local r, g, b = U.ClassColor(member.class)
 	card.name:SetText(member.name)
-	if r then card.name:SetTextColor(r, g, b) else card.name:SetTextColor(Skin.RGB("gold")) end
+	card.name:SetTextColor(U.ClassRGB(member.class, "gold"))
 	card.name:SetWidth(width)
 	local where, tone = ns.Where(member)
 	local state = member.online and Skin.Colorize(L.ONLINE_AT:format(where), "good") or Skin.Colorize(L.SEEN_AT:format(where), tone == "bad" and "bad" or tone == "warn" and "warn" or "soft")
@@ -543,8 +557,8 @@ local function DrawCard()
 	local self = member.full == ns.MyFull()
 	card.whisper:SetShown(member.online and not self)
 	card.invite:SetShown(member.online and not self)
-	card.up:SetShown(can.promote and not self and member.rankIndex > 1)
-	card.down:SetShown(can.demote and not self and member.rankIndex > 0)
+	card.up:SetShown(ns.CanRank(member, true))
+	card.down:SetShown(ns.CanRank(member, false))
 	card.editPublic:SetShown(ns.CanWriteNote(true))
 	card.editOfficer:SetShown(ns.CanWriteNote(false))
 	-- (what stays the game's: removing a member, and the notes once the game refused them to us)
@@ -553,9 +567,19 @@ local function DrawCard()
 	local used = Skin.Flow(card, { card.sheet, card.whisper, card.invite, card.note, card.mainLink, card.editPublic, card.editOfficer, card.up, card.down, card.game },
 		0, -y, width, 6, 6)
 	y = y - used - 14
+	-- (from here on, in the part that scrolls: from its top for another member)
+	local body = card.body.canvas
+	card.body:ClearAllPoints()
+	card.body:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+	local room = math.max(1, (card:GetHeight() or 400) + y)
+	card.body:SetSize(width, room)
+	width = width - Skin.SCROLL_WIDTH - 4
+	if card.shownFor ~= member.full then card.body.offset = 0 end
+	card.shownFor = member.full
 	-- Notes: each box as tall as its words.
+	y = 0
 	card.notesTitle:ClearAllPoints()
-	card.notesTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+	card.notesTitle:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 	y = y - 18
 	local mine = MyNote(member)
 	local texts = {
@@ -566,20 +590,12 @@ local function DrawCard()
 	for _, item in ipairs(texts) do
 		local box, text, show = item[1], item[2], item[3]
 		box:SetShown(show and true or false)
-		if show then
-			box.text:SetWidth(width - 16)
-			box.text:SetText(text)
-			local tall = 6 + box.label:GetStringHeight() + 3 + box.text:GetStringHeight() + 7
-			box:ClearAllPoints()
-			box:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
-			box:SetSize(width, tall)
-			y = y - tall - 6
-		end
+		if show then y = y - box:Put(text, 0, y, width) - 6 end
 	end
 	-- In the guild: rank, arrival, characters.
 	y = y - 6
 	card.guildTitle:ClearAllPoints()
-	card.guildTitle:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+	card.guildTitle:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 	y = y - 18
 	local ranks = 0
 	for _ in pairs(ns.Guild().ranks) do ranks = ranks + 1 end
@@ -606,17 +622,41 @@ local function DrawCard()
 		line.value:SetText(values[key])
 		local tall = math.max(line.key:GetStringHeight(), line.value:GetStringHeight())
 		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", card, "TOPLEFT", 0, y)
+		line:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
 		line:SetSize(width, tall)
 		y = y - tall - 4
 	end
-	DrawShared(member, y, width, keyWidth)
-	-- (the buttons moved under a secure one laid over them: it follows, or goes)
-	local carrier = ns.Window() and ns.Carrier()
-	if carrier then carrier:Place() end
+	card.body:SetTotal(-DrawShared(member, y, width, keyWidth), room)
+	ns.PlaceSecure()
 end
 
 -- The page ------------------------------------------------------------------------------------------------------------
+
+-- The search and the filters in one row across the page (a second one where a language needs it), the list and the card
+-- under them. Again when a menu's words change its width; the rest only when their height does (page:Fit: always).
+local toolsTall
+local function PlaceTools()
+	local width, height = page:GetWidth() or 600, page:GetHeight() or 400
+	local tools = { search, rankBox, classBox, placeBox, offlineCheck }
+	local room = width
+	for index = 2, #tools do room = room - tools[index]:GetWidth() - 8 end
+	search:SetWidth(Skin.Within(room, 120, 260))
+	local tall = Skin.Flow(page, tools, 0, 0, width, 8, 6)
+	-- (the lower ones in the middle of their line)
+	for _, piece in ipairs({ search, offlineCheck }) do
+		local point, relative, relativePoint, x, y = piece:GetPoint(1)
+		piece:SetPoint(point, relative, relativePoint, x, y - math.max(0, math.floor((rankBox:GetHeight() - piece:GetHeight()) / 2)))
+	end
+	if tall == toolsTall then return end
+	toolsTall = tall
+	local top, listWidth = tall + 12, math.floor(width * LIST_SHARE)
+	list:ClearAllPoints()
+	list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -top)
+	list:Resize(listWidth, height - top - 26)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", page, "TOPLEFT", listWidth + GAP, -top)
+	card:SetSize(math.max(200, width - listWidth - GAP), height - top)
+end
 
 function ns.Choose(full)
 	chosen = full
@@ -679,7 +719,6 @@ function ns.BuildMembers(frame)
 		query = input:GetText() or ""
 		Refilter()
 	end })
-	search:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
 	rankBox = Skin.Dropdown(page, Rank, function() return rankChosen end, function(id)
 		rankChosen = id
 		Refilter()
@@ -708,7 +747,8 @@ function ns.BuildMembers(frame)
 		columns = {
 			{ key = "level", title = L.COL_LEVEL, width = 34, sort = "level", drop = 3 },
 			{ key = "where", title = L.COL_WHERE, width = 150, sort = "where", justify = "LEFT", grow = 1, drop = 1 },
-			{ key = "rank", title = L.COL_RANK, width = 92, sort = "rank", drop = 2 },
+			-- (a rank's name: fifteen letters at most in the game)
+			{ key = "rank", title = L.COL_RANK, width = 110, sort = "rank", drop = 2 },
 		},
 		onSort = function(sort)
 			if sortBy == sort then
@@ -725,11 +765,9 @@ function ns.BuildMembers(frame)
 		padRight = true, padRightWord = L.PAD_MENU,
 	})
 	list:SetSort(sortBy, sortBy and not descending)
-	list:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -12)
-	list.empty:SetText(L.MEMBERS_EMPTY)
 	list.loading = Skin.Loading(list)
 	list.loading:SetPoint("TOP", list, "TOP", 0, -50)
-	list:EachRow(Dress)
+	list:EachRow(ns.DressRow)
 	-- (the order waits while the mouse is over the list: a member arriving never moves the row you aim at; the mouse
 	-- gone, the list is sorted again)
 	local watch = CreateFrame("Frame", nil, list)
@@ -746,28 +784,16 @@ function ns.BuildMembers(frame)
 	page.copy:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -2)
 	BuildCard(page)
 	function page:Fit()
-		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
-		local listWidth = math.floor(width * LIST_SHARE)
-		search:SetWidth(math.max(120, listWidth - 250 - 16))
-		rankBox:ClearAllPoints()
-		rankBox:SetPoint("LEFT", search, "RIGHT", 8, 0)
-		classBox:ClearAllPoints()
-		classBox:SetPoint("LEFT", rankBox, "RIGHT", 6, 0)
-		offlineCheck:ClearAllPoints()
-		offlineCheck:SetPoint("TOPLEFT", page, "TOPLEFT", listWidth + GAP, -3)
-		placeBox:ClearAllPoints()
-		placeBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
-		list:Resize(listWidth, height - TOOLS - 26)
-		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", page, "TOPLEFT", listWidth + GAP, -TOOLS)
-		card:SetSize(math.max(200, width - listWidth - GAP), height - TOOLS)
+		toolsTall = nil
+		PlaceTools()
 	end
 end
 
 function ns.DrawMembers()
 	if not page then return end
 	-- (filters set from elsewhere, Wanderer Adventures' levels: the menus' words follow)
-	for _, box in ipairs({ rankBox, classBox, placeBox }) do if box.Refresh then box:Refresh() end end
+	for _, box in ipairs({ rankBox, classBox, placeBox }) do box:Refresh() end
+	PlaceTools()
 	if not frozen or regather or not entries[1] then
 		regather = nil
 		local hidden
@@ -786,6 +812,7 @@ function ns.DrawMembers()
 		entries = kept
 	end
 	if chosen and not ns.Member(chosen) then chosen = nil end
+	page.copy:SetShown(entries[1] ~= nil)
 	DrawList()
 	DrawCard()
 end

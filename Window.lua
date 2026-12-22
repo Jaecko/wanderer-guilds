@@ -78,13 +78,12 @@ end
 
 -- The heading ----------------------------------------------------------------------------------------------------------
 
-local function Chip(tip, onClick)
-	local chip = Skin.Chip(window)
-	chip:EnableMouse(true)
-	chip.padTip = true
-	Skin.Tooltip(chip, tip, "ANCHOR_BOTTOM")
-	if onClick then chip:SetScript("OnMouseUp", function() Skin.Play("click") onClick() end) end
-	return chip
+-- The rule under the tabs (the pages hang from it), under the message of the day's line when there is one.
+local function PlaceRule(room)
+	window.motdRoom = room
+	window.rule:ClearAllPoints()
+	window.rule:SetPoint("TOPLEFT", window, "TOPLEFT", window.margin, -(window.top + room + 34))
+	window.rule:SetPoint("RIGHT", window, "RIGHT", -window.margin, 0)
 end
 
 function ns.DrawHeading()
@@ -93,7 +92,8 @@ function ns.DrawHeading()
 	window.title:SetText(guild.name or L.NO_GUILD_TITLE)
 	local chips = window.chips
 	if guild.name then
-		chips.online:Set(L.CHIP_ONLINE:format(guild.online or 0, guild.total or 0), "green")
+		-- (nobody read yet: no zeros)
+		chips.online:Set(ns.Members()[1] and L.CHIP_ONLINE:format(guild.online or 0, guild.total or 0) or nil, "green")
 		chips.rank:Set(guild.rank and L.CHIP_RANK:format(guild.rank) or nil, "gold")
 		local since, at = ns.Since()
 		chips.news:Set(at and since[1] and U.Plural(#since, L.CHIP_NEWS_ONE, L.CHIP_NEWS) or nil, "blue")
@@ -117,6 +117,12 @@ function ns.DrawHeading()
 	window.motd:SetShown(motd ~= "")
 	window.motd.text:SetText(motd)
 	window.motd.address = ns.Address(motd)
+	-- (its room kept while the guild is still being read: the pages move once at most)
+	local room = (motd ~= "" or ns.RosterWaiting()) and MOTD_ROOM or 0
+	if room ~= window.motdRoom then
+		PlaceRule(room)
+		if pages[current] and pages[current].Fit and pages[current]:IsShown() then pages[current]:Fit() end
+	end
 	SetTabs()
 end
 
@@ -127,7 +133,7 @@ local function Build(self)
 	local margin = self.margin
 	self.title:SetSize(420, 20)
 	self.title:SetWordWrap(false)
-	local gameLook = Skin.GameWindows and Skin.GameWindows()
+	local gameLook = Skin.GameWindows()
 	self.gameLook = gameLook
 	-- The game's own window, on the right (the cog and the cross after it).
 	self.game = Skin.SmallButton(self, Skin.GlyphText("move", "label") .. " " .. L.GAME_WINDOW, function() ns.OpenGameSaid() end, L.GAME_WINDOW_TIP)
@@ -135,12 +141,13 @@ local function Build(self)
 	else self.game:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(margin + 54), -margin + 2) end
 	ns.GameButton(self.game, "WandererGuildsGameOpener")
 	self.chips = {
-		online = Chip(L.CHIP_ONLINE_TIP, function() ns.ShowTab("members") end),
-		rank = Chip(L.CHIP_RANK_TIP),
-		news = Chip(L.CHIP_NEWS_TIP, function() ns.ShowTab("log") end),
+		online = Skin.Chip(self, L.CHIP_ONLINE_TIP, function() ns.ShowTab("members") end),
+		rank = Skin.Chip(self, L.CHIP_RANK_TIP),
+		news = Skin.Chip(self, L.CHIP_NEWS_TIP, function() ns.ShowTab("log") end),
 	}
-	-- The message of the day.
-	local top = margin + (gameLook and 54 or 72)
+	-- The message of the day, ten under the chips (DrawHeading places those).
+	local top = gameLook and 58 or margin + 72
+	self.top = top
 	local motd = CreateFrame("Button", nil, self)
 	motd:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -top)
 	motd:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
@@ -174,9 +181,8 @@ local function Build(self)
 	self.motd = motd
 	-- The tabs, over a thin rule.
 	local rule = Skin.Rule(self)
-	rule:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -(top + MOTD_ROOM + 34))
-	rule:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
 	self.rule = rule
+	PlaceRule(MOTD_ROOM)
 	self.tabs = Skin.Tabs(self, Tabs(), function(name) ns.ShowTab(name) end)
 	self.tabs:SetPoint("BOTTOMLEFT", rule, "TOPLEFT", 0, 0)
 	for _, name in ipairs(TABS) do
@@ -192,12 +198,12 @@ local function Build(self)
 	ns.BuildBank(pages.bank)
 	-- Not in a guild.
 	self.none = Skin.Text(self, "GameTooltipText", "soft")
-	self.none:SetPoint("TOPLEFT", rule, "BOTTOMLEFT", 0, -20)
+	self.none:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -((self.bodyTop or margin + 44) + 10))
 	self.none:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
 	self.none:SetJustifyH("LEFT")
 	self.none:SetText(L.NO_GUILD)
 	self.find = Skin.Button(self, L.FIND_GUILD, function() ns.OpenGameSaid() end, "main")
-	if self.find.Fit then self.find:Fit() end
+	self.find:Fit()
 	self.find:SetPoint("TOPLEFT", self.none, "BOTTOMLEFT", 0, -14)
 	ns.GameButton(self.find, "WandererGuildsGameFind")
 	self:HookScript("OnShow", function()
@@ -208,6 +214,7 @@ local function Build(self)
 	self:HookScript("OnHide", function()
 		ns.VisitDone()
 		Skin.CancelAsk()
+		ns.CloseSheet()
 	end)
 end
 
@@ -249,10 +256,22 @@ BINDING_NAME_WANDERERGUILDS_TOGGLE = L.TITLE
 -- (the key does nothing before Init has passed Wanderer's API check)
 function WandererGuilds_Toggle() if ns.ready then ns.Toggle() end end
 
+-- The addon turned on or off (from the settings' own box too).
+local function Refresh()
+	if not ns.On() and window then window:Hide() end
+	-- (turned on again: the guild read at last, Roster.lua reads nothing while it is off)
+	if ns.On() and ns.ReadSoon and not ns.Members()[1] then
+		ns.Ask()
+		ns.ReadSoon()
+	end
+	ns.RefreshGameButton()
+	ns.PlaceKey()
+	Draw()
+end
+
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
-	-- (built on Wanderer's API 31: Skin.Window, ChangeEverywhere, the pad marks)
-	if (W.API or 1) < 36 then return W.Print(L.NEEDS_WANDERER) end -- (36: the kit's loading screen and figures)
+	if (W.API or 1) < 38 then return W.Print(L.NEEDS_WANDERER) end -- (38: the kit's scrolling area and its chips with a tip)
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",
@@ -263,20 +282,15 @@ function ns.Init()
 		defaults = { enabled = true, takeKey = true, gameButton = true, log = true, showOffline = true, idleDays = 30, promoteDays = 14,
 			-- (sharing with the guild: off until the player turns it on; then each part, all on; raids off)
 			share = false, shareMain = true, shareGear = true, shareSheet = true, shareKeys = true, shareQuests = true, shareRecipes = true, shareBank = true,
-			raid = false, roles = "" },
+			raid = false, roles = "", grid = ("0"):rep(42) },
 		launcher = {
 			label = L.TITLE,
 			open = function() ns.Toggle() end,
 			count = function() local guild = ns.Guild() return guild.name and guild.online or nil end,
 		},
-		refresh = function()
-			if not ns.On() and window then window:Hide() end
-			ns.RefreshGameButton()
-			ns.PlaceKey()
-			Draw()
-		end,
+		refresh = Refresh,
 		options = function(o)
-			local enabled = o.Checkbox("guild", "enabled", L.ENABLE, L.ENABLE_DESC, function() ns.PlaceKey() ns.RefreshGameButton() end)
+			local enabled = o.Checkbox("guild", "enabled", L.ENABLE, L.ENABLE_DESC, Refresh)
 			local on = o.IsOn("guild", "enabled")
 			o.Under(o.Button(L.TITLE, L.OPEN, L.OPEN_DESC, function()
 				o.CloseSettings()
@@ -290,9 +304,18 @@ function ns.Init()
 			local share = o.Checkbox("guild", "share", L.SHARE, L.SHARE_DESC, function() ns.Hello(true) ns.DrawSoon() end)
 			o.Under(share, enabled, on)
 			local sharing = on and o.IsOn("guild", "share")
+			-- (two of them are another addon's to know: greyed without it, said why)
+			local needs = { shareQuests = { "quests", "WandererQuests", "Wanderer Quests" }, shareRecipes = { "professions", "WandererProfessions", "Wanderer Professions" } }
 			for _, part in ipairs({ "shareMain", "shareGear", "shareSheet", "shareKeys", "shareQuests", "shareRecipes", "shareBank" }) do
 				local key = part:upper():gsub("SHARE", "SHARE_")
-				o.Under(o.Checkbox("guild", part, L[key], L[key .. "_DESC"], function() ns.CardChanged() end), share, sharing)
+				local row = o.Under(o.Checkbox("guild", part, L[key], L[key .. "_DESC"], function() ns.CardChanged() end), share, sharing)
+				local need = needs[part]
+				if need then
+					o.Needs(row, function()
+						local settings = W.Settings(need[1])
+						return rawget(_G, need[2]) ~= nil and settings and settings.enabled and true or false
+					end, need[3])
+				end
 			end
 		end,
 	})
@@ -311,12 +334,11 @@ function ns.Init()
 		sender = U.Clean(sender)
 		if ns.On() and type(sender) == "string" then ns.BannedSeen(sender, "BANNED_WHISPER") end
 	end)
-	-- For the other addons of the family: a character's main ("Alt of Kaelis"), the members who can come to a place,
-	-- the members page narrowed to it. Nothing when Guild is off.
+	-- For the other addons of the family: a character's main ("Alt of Kaelis"), the members online between two levels, the
+	-- members page narrowed to them. Nothing when Guild is off.
 	_G.WandererGuilds = {
 		MainLine = function(name) return ns.On() and ns.MainLine(name) or nil end,
-		CountFor = function(area) return ns.On() and ns.CountFor(area) or nil end,
-		ShowPlace = function(area) if ns.On() then ns.ShowPlace(area) end end,
+
 		CountBetween = function(low, high) return ns.On() and ns.CountBetween(low, high) or nil end,
 		-- (the members who know a recipe, by its spell id; who has quests in a dungeon, by its name)
 		Crafters = function(spell) return ns.On() and ns.Crafters(spell) or {} end,

@@ -17,6 +17,7 @@ local Safe, Clean = U and U.Safe, U and U.Clean
 local logPage, logList, kindBox
 local guildPage, officersPage, idleList
 local kindChosen = ""
+local BADGED = Skin and Skin.ROW.normal + 4 or 38 -- a row with a chip, or words, under its name
 
 -- Web addresses -------------------------------------------------------------------------------------------------------
 
@@ -39,6 +40,7 @@ local function When(t)
 end
 
 local logEntries = {}
+local PlaceLog
 local function DrawLog()
 	if not logList then return end
 	wipe(logEntries)
@@ -74,18 +76,34 @@ local function DrawLog()
 	else
 		local parts = {}
 		for index = #since, math.max(1, #since - 5), -1 do parts[#parts + 1] = ns.Sentence(since[index]) end
-		words = L.SINCE_SOME:format(When(at)) .. " " .. table.concat(parts, "  ·  ")
+		words = L.SINCE_SOME:format(When(at)) .. " " .. table.concat(parts, U.SEPARATOR)
 		if #since > 6 then words = words .. "  " .. Skin.Colorize(L.AND_MORE:format(#since - 6), "muted") end
 	end
 	logPage.since.text:SetText(words)
 	logPage.since:SetHeight(logPage.since.text:GetStringHeight() + 16)
+	PlaceLog()
+end
+
+-- The list under what changed since your last visit: again as that grows, or as the page does (page:Fit).
+local placedAt
+function PlaceLog()
+	local top = math.max(logPage.since:GetHeight() or 40, kindBox:GetHeight() or 30) + 12
+	if top == placedAt then return end
+	placedAt = top
+	logList:ClearAllPoints()
+	logList:SetPoint("TOPLEFT", logPage, "TOPLEFT", 0, -top)
+	logList:Resize(logPage:GetWidth() or 600, (logPage:GetHeight() or 400) - top)
 end
 
 local function BuildLog(page)
 	logPage = page
 	page.since = Skin.Panel(page)
-	page.since:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-	page.since:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+	page.since:EnableMouse(true)
+	-- (cut short in a low window, the journal's rows first: whole under the mouse)
+	Skin.Tooltip(page.since, function(self)
+		local text = self.text
+		return text.IsTruncated and text:IsTruncated() and { L.TAB_LOG, { text:GetText(), Skin.RGB("text") } } or nil
+	end, "ANCHOR_BOTTOM")
 	page.since.text = Skin.Text(page.since, "GameTooltipText", "text")
 	page.since.text:SetJustifyH("LEFT")
 	page.since.text:SetPoint("TOPLEFT", page.since, "TOPLEFT", 10, -8)
@@ -99,8 +117,11 @@ local function BuildLog(page)
 		logList.offset = 0
 		DrawLog()
 	end, L.KIND_ALL, 140, 200)
+	kindBox:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
+	page.since:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+	page.since:SetPoint("RIGHT", kindBox, "LEFT", -10, 0)
 	logList = Skin.Table(page, {
-		width = 600, rows = 12, most = 40, icon = false, nameTitle = L.COL_EVENT,
+		width = 600, rows = 12, most = 40, icon = false, nameTitle = L.COL_EVENT, rowHeight = BADGED,
 		columns = { { key = "when", title = L.COL_WHEN, width = 120 } },
 		onClick = function(entry)
 			local item = entry.entry
@@ -112,14 +133,11 @@ local function BuildLog(page)
 	logList.loading = Skin.Loading(logList)
 	logList.loading:SetPoint("TOP", logList, "TOP", 0, -50)
 	function page:Fit()
-		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
+		local low = (self:GetHeight() or 400) < 400
+		page.since.text:SetMaxLines(low and 2 or 8)
+		page.since.padTip = low
+		placedAt = nil
 		DrawLog()
-		local sinceHeight = page.since:GetHeight() or 40
-		kindBox:ClearAllPoints()
-		kindBox:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -(sinceHeight + 10))
-		logList:ClearAllPoints()
-		logList:SetPoint("TOPLEFT", kindBox, "BOTTOMLEFT", 0, -12)
-		logList:Resize(width, height - sinceHeight - 10 - 24 - 12)
 	end
 end
 
@@ -161,35 +179,109 @@ local function Counts()
 	return players, online, byRank, onlineByRank
 end
 
--- The crafters Wanderer Professions found in the guild this session: "Recipe: names" lines; nil without Professions.
+-- The crafters Wanderer Professions found in the guild this session: "Recipe: names" lines; nil without Professions, or
+-- while its "Guild?" is off (its settings).
 local function Crafters()
-	local professions = rawget(_G, "WandererProfessions")
+	local professions, settings = rawget(_G, "WandererProfessions"), W.Settings("professions")
 	if type(professions) ~= "table" or type(professions.GuildAnswers) ~= "function" then return nil end
+	if not (settings and settings.enabled and settings.guild) then return nil end
 	local lines = {}
 	for spell, names in pairs(professions.GuildAnswers() or {}) do
 		local who = {}
 		for name in pairs(names) do who[#who + 1] = name end
 		if who[1] then
 			table.sort(who)
-			local spellName = C_Spell and C_Spell.GetSpellName and Clean(Safe(C_Spell.GetSpellName, spell)) or tostring(spell)
-			lines[#lines + 1] = Skin.Colorize(spellName or tostring(spell), "gold") .. " : " .. table.concat(who, ", ")
+			lines[#lines + 1] = L.CRAFTERS_LINE:format(Skin.Colorize(U.SpellName(spell) or tostring(spell), "gold"), table.concat(who, ", "))
 		end
 	end
 	table.sort(lines)
 	return lines[1] and table.concat(lines, "\n") or Skin.Colorize(L.CRAFTERS_NONE, "muted")
 end
 
+-- The right panel: the members counted, the ranks with how many in each, the next events, the guild's hours, from its
+-- top down; the height it takes.
+local function DrawCounts(right, width)
+	local inner, y = width - 16, 8
+	local waiting = ns.RosterWaiting()
+	for _, piece in ipairs(right.titles) do piece:SetShown(not waiting) end
+	right.events:SetShown(not waiting)
+	right.hours:SetShown(not waiting)
+	for _, line in pairs(right.ranks) do line:Hide() end
+	right.count:SetWidth(inner)
+	local hours, best, most = ns.Hours()
+	-- (nobody read yet: said, no zeros)
+	if waiting then
+		Skin.Waiting(right.count, Skin.Colorize(L.LOADING_ROSTER, "muted"))
+		best = nil
+	else
+		Skin.Waiting(right.count)
+		local players, online, byRank, onlineByRank = Counts()
+		right.count:SetText(L.COUNT_LINE:format(#ns.Members(), players, online))
+		local function Under(piece, gap, wide)
+			y = y + gap
+			piece:ClearAllPoints()
+			piece:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -y)
+			if wide then piece:SetWidth(inner) end
+		end
+		local function Words(text, gap, wide)
+			Under(text, gap, wide)
+			y = y + text:GetStringHeight()
+		end
+		y = y + right.count:GetStringHeight()
+		Words(right.titles[1], 14)
+		local ranks = ns.Guild().ranks
+		for at = 0, ns.LowestRank() do
+			if ranks[at] then
+				local line = right.ranks[at] or Skin.SummaryLine(right, nil, "")
+				right.ranks[at] = line
+				line.label:SetText(ranks[at])
+				line.value:SetText((byRank[at] or 0) .. ((onlineByRank[at] or 0) > 0 and ("  " .. Skin.Colorize(L.RANK_ONLINE:format(onlineByRank[at]), "good")) or ""))
+				line:SetHeight(math.max(16, math.ceil(line.label:GetStringHeight()) + 3))
+				line:Show()
+				Under(line, 2, true)
+				y = y + line:GetHeight()
+			end
+		end
+		local events = Events()
+		Words(right.titles[2], 14)
+		right.events:SetText(events[1] and table.concat(events, "\n") or Skin.Colorize(L.NO_EVENTS, "muted"))
+		Words(right.events, 5, true)
+		-- The guild's hours, as seen while you played.
+		Words(right.titles[3], 14)
+		right.hours:SetText(best and L.HOURS_BEST:format(best, math.floor(most + 0.5)) or Skin.Colorize(L.HOURS_NONE, "muted"))
+		Words(right.hours, 5, true)
+	end
+	if waiting then y = y + right.count:GetStringHeight() end
+	-- (a small bar for each hour of the day, the busiest the tallest; 0 h, 6 h, 12 h, 18 h written under)
+	local barWidth, foot = math.max(3, math.floor((inner - 23 * 2) / 24)), y + 10 + 40
+	for hour = 0, 23 do
+		local bar = right.bars[hour + 1]
+		local value = hours[hour]
+		bar:SetShown(best ~= nil)
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", right, "TOPLEFT", 8 + hour * (barWidth + 2), -foot)
+		bar:SetSize(barWidth, math.max(1, value and most and most > 0 and math.floor(40 * value / most) or 1))
+		bar:SetColorTexture(Skin.RGB(hour == best and "gold" or "label", value and 0.85 or 0.2))
+	end
+	for index, label in ipairs(right.hourLabels) do
+		label:SetShown(best ~= nil)
+		label:ClearAllPoints()
+		label:SetPoint("TOPLEFT", right, "TOPLEFT", 8 + (index - 1) * 6 * (barWidth + 2), -(foot + 3))
+	end
+	if best then y = foot + 3 + right.hourLabels[1]:GetStringHeight() end
+	return y + 10
+end
+
 local function DrawGuild()
 	if not guildPage then return end
 	local guild = ns.Guild()
-	local width = guildPage:GetWidth() or 600
+	local width = (guildPage:GetWidth() or 600) - Skin.SCROLL_WIDTH - 4
 	local half = math.floor((width - 20) / 2)
 	local left, right = guildPage.left, guildPage.right
 	-- Left: the message of the day, the information.
 	local y = 0
-	for _, part in ipairs({ { left.motd, guild.motd }, { left.info, guild.info } }) do
+	for _, part in ipairs({ { left.motd, guild.motd or "" }, { left.info, guild.info or "" } }) do
 		local box, text = part[1], part[2]
-		box.text:SetWidth(half - 16)
 		-- (the roster not read yet: the texts are on their way with it, said so)
 		if text == "" and ns.RosterWaiting() then
 			Skin.Waiting(box.text, Skin.Colorize(L.LOADING_ROSTER, "muted"))
@@ -199,16 +291,12 @@ local function DrawGuild()
 		end
 		local address = ns.Address(text)
 		box.copy:SetShown(address ~= nil)
-		local tall = 6 + box.label:GetStringHeight() + 3 + box.text:GetStringHeight() + (address and 32 or 8)
-		box:ClearAllPoints()
-		box:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
-		box:SetSize(half, tall)
-		y = y + tall + 10
+		y = y + box:Put(nil, 0, -y, half, address and 24) + 10
 	end
-	left.edit:SetShown(guild.can.motd or guild.can.info)
+	left.edit:SetShown(guild.can.motd or guild.can.info or false)
 	left.edit:ClearAllPoints()
-	left.edit:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
-	if left.edit:IsShown() then y = y + left.edit:GetHeight() + 12 end
+	left.edit:SetPoint("TOPLEFT", guildPage.body.canvas, "TOPLEFT", 0, 4 - y)
+	if left.edit:IsShown() then y = y - 4 + left.edit:GetHeight() + 12 end
 	-- The guild's crafters found with Wanderer Professions this session (its "Guild?" on a recipe).
 	local crafters = Crafters()
 	-- The dungeons members have quests in (shared with the guild): the most wanted first.
@@ -219,82 +307,20 @@ local function DrawGuild()
 	for at = 1, math.min(8, #places) do wanted[#wanted + 1] = L.WANTED_LINE:format(places[at].name, places[at].count) end
 	left.wanted:SetShown(ns.Sharing() or places[1] ~= nil)
 	if left.wanted:IsShown() then
-		left.wanted.text:SetWidth(half - 16)
-		left.wanted.text:SetText(wanted[1] and table.concat(wanted, "\n") or Skin.Colorize(L.WANTED_NONE, "muted"))
-		local tall = 6 + left.wanted.label:GetStringHeight() + 3 + left.wanted.text:GetStringHeight() + 8
-		left.wanted:ClearAllPoints()
-		left.wanted:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
-		left.wanted:SetSize(half, tall)
-		y = y + tall + 10
+		y = y + left.wanted:Put(wanted[1] and table.concat(wanted, "\n") or Skin.Colorize(L.WANTED_NONE, "muted"), 0, -y, half) + 10
 	end
 	left.crafters:SetShown(crafters ~= nil)
-	if crafters then
-		left.crafters.text:SetWidth(half - 16)
-		left.crafters.text:SetText(crafters)
-		local tall = 6 + left.crafters.label:GetStringHeight() + 3 + left.crafters.text:GetStringHeight() + 8
-		left.crafters:ClearAllPoints()
-		left.crafters:SetPoint("TOPLEFT", guildPage, "TOPLEFT", 0, -y)
-		left.crafters:SetSize(half, tall)
-	end
-	-- Right: counted, ranks, events.
-	local players, online, byRank, onlineByRank = Counts()
-	local lines = {}
-	lines[#lines + 1] = L.COUNT_LINE:format(#ns.Members(), players, online)
-	lines[#lines + 1] = ""
-	lines[#lines + 1] = Skin.Colorize(U.Upper(L.SECTION_RANKS), "kicker")
-	for at = 0, 19 do
-		local name = guild.ranks[at]
-		if name then
-			local count = byRank[at] or 0
-			lines[#lines + 1] = L.RANK_LINE:format(name, count) .. ((onlineByRank[at] or 0) > 0 and ("  " .. Skin.Colorize(L.RANK_ONLINE:format(onlineByRank[at]), "good")) or "")
-		end
-	end
-	local events = Events()
-	lines[#lines + 1] = ""
-	lines[#lines + 1] = Skin.Colorize(U.Upper(L.SECTION_EVENTS), "kicker")
-	if events[1] then
-		for _, line in ipairs(events) do lines[#lines + 1] = line end
-	else
-		lines[#lines + 1] = Skin.Colorize(L.NO_EVENTS, "muted")
-	end
-	-- The guild's hours, as seen while you played.
-	local hours, best, most = ns.Hours()
-	lines[#lines + 1] = ""
-	lines[#lines + 1] = Skin.Colorize(U.Upper(L.SECTION_HOURS), "kicker")
-	lines[#lines + 1] = best and L.HOURS_BEST:format(best, math.floor(most + 0.5)) or Skin.Colorize(L.HOURS_NONE, "muted")
-	local inner = width - half - 20 - 16
-	right.text:SetWidth(inner)
-	right.text:SetText(table.concat(lines, "\n"))
-	local textHeight = right.text:GetStringHeight()
-	-- (a small bar for each hour of the day, the busiest the tallest; 0 h, 6 h, 12 h, 18 h written under)
-	local barWidth = math.max(3, math.floor((inner - 23 * 2) / 24))
-	for hour = 0, 23 do
-		local bar = right.bars[hour + 1]
-		local value = hours[hour]
-		bar:SetShown(best ~= nil)
-		bar:ClearAllPoints()
-		bar:SetPoint("BOTTOMLEFT", right, "TOPLEFT", 8 + hour * (barWidth + 2), -(8 + textHeight + 10 + 40))
-		bar:SetSize(barWidth, math.max(1, value and most and most > 0 and math.floor(40 * value / most) or 1))
-		bar:SetColorTexture(Skin.RGB(hour == best and "gold" or "label", value and 0.85 or 0.2))
-	end
-	for index, label in ipairs(right.hourLabels) do
-		label:SetShown(best ~= nil)
-		label:ClearAllPoints()
-		label:SetPoint("TOPLEFT", right, "TOPLEFT", 8 + (index - 1) * 6 * (barWidth + 2), -(8 + textHeight + 10 + 40 + 3))
-	end
-	right:ClearAllPoints()
-	right:SetPoint("TOPLEFT", guildPage, "TOPLEFT", half + 20, 0)
-	right:SetSize(width - half - 20, textHeight + 30 + (best and 62 or 0))
+	if crafters then y = y + left.crafters:Put(crafters, 0, -y, half) + 10 end
+	local rightWidth = width - half - 20
+	local rightTall = DrawCounts(right, rightWidth)
+	right:SetSize(rightWidth, rightTall)
+	right:SetPoint("TOPLEFT", guildPage.body.canvas, "TOPLEFT", half + 20, 0)
+	guildPage.body:SetTotal(math.max(y - 10, rightTall), guildPage:GetHeight() or 400)
 end
 
-local function TextBox(parent, label, copyOf)
-	local box = Skin.Panel(parent)
-	box.label = Skin.Caps(box, label, "kicker")
-	box.label:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -6)
-	box.text = Skin.Text(box, "GameTooltipText", "text")
-	box.text:SetJustifyH("LEFT")
-	box.text:SetJustifyV("TOP")
-	box.text:SetPoint("TOPLEFT", box.label, "BOTTOMLEFT", 0, -3)
+-- A text of the guild, with the button that copies the web address in it.
+local function LinkedBox(parent, label, copyOf)
+	local box = ns.TextBox(parent, label)
 	box.copy = Skin.SmallButton(box, L.COPY_LINK_BUTTON, function() ns.CopyAddress(copyOf()) end, L.COPY_LINK_TIP, 20)
 	box.copy:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 8, 6)
 	return box
@@ -302,40 +328,46 @@ end
 
 local function BuildGuild(page)
 	guildPage = page
+	page.body = Skin.Scroller(page, { inside = true, onScroll = ns.PlaceSecure })
+	page.body:SetAllPoints(page)
+	page.body:EnableMouse(true)
+	page.body.padTip = true
+	local body = page.body.canvas
 	page.left = {
-		motd = TextBox(page, L.MOTD, function() return ns.Guild().motd end),
-		info = TextBox(page, L.GUILD_INFO, function() return ns.Guild().info end),
+		motd = LinkedBox(body, L.MOTD, function() return ns.Guild().motd end),
+		info = LinkedBox(body, L.GUILD_INFO, function() return ns.Guild().info end),
+		wanted = ns.TextBox(body, L.SECTION_WANTED),
+		crafters = ns.TextBox(body, L.SECTION_CRAFTERS),
 	}
-	page.left.edit = Skin.Button(page, L.EDIT_IN_GAME, function() ns.OpenGameSaid() end)
-	Skin.Tooltip(page.left.edit, L.EDIT_TEXTS_TIP)
-	if page.left.edit.Fit then page.left.edit:Fit() end
-	ns.GameButton(page.left.edit, "WandererGuildsGameTexts")
-	page.right = Skin.Panel(page)
-	page.right.text = Skin.Text(page.right, "GameTooltipText", "text")
-	page.right.text:SetJustifyH("LEFT")
-	page.right.text:SetJustifyV("TOP")
-	page.right.text:SetPoint("TOPLEFT", page.right, "TOPLEFT", 8, -8)
-	page.right.bars, page.right.hourLabels = {}, {}
-	for hour = 1, 24 do page.right.bars[hour] = page.right:CreateTexture(nil, "ARTWORK") end
-	for index, hour in ipairs({ 0, 6, 12, 18 }) do
-		local label = Skin.Text(page.right, "GameTooltipTextSmall", "muted")
-		label:SetText(L.HOUR_SHORT:format(hour))
-		page.right.hourLabels[index] = label
+	for key, tip in pairs({ wanted = L.WANTED_TIP, crafters = L.CRAFTERS_TIP }) do
+		page.left[key]:EnableMouse(true)
+		page.left[key].padTip = true
+		Skin.Tooltip(page.left[key], tip)
 	end
-	page.left.wanted = Skin.Panel(page)
-	page.left.wanted.label = Skin.Caps(page.left.wanted, L.SECTION_WANTED, "kicker")
-	page.left.wanted.label:SetPoint("TOPLEFT", page.left.wanted, "TOPLEFT", 8, -6)
-	page.left.wanted.text = Skin.Text(page.left.wanted, "GameTooltipText", "text")
-	page.left.wanted.text:SetJustifyH("LEFT")
-	page.left.wanted.text:SetPoint("TOPLEFT", page.left.wanted.label, "BOTTOMLEFT", 0, -3)
-	Skin.Tooltip(page.left.wanted, L.WANTED_TIP)
-	page.left.crafters = Skin.Panel(page)
-	page.left.crafters.label = Skin.Caps(page.left.crafters, L.SECTION_CRAFTERS, "kicker")
-	page.left.crafters.label:SetPoint("TOPLEFT", page.left.crafters, "TOPLEFT", 8, -6)
-	page.left.crafters.text = Skin.Text(page.left.crafters, "GameTooltipText", "text")
-	page.left.crafters.text:SetJustifyH("LEFT")
-	page.left.crafters.text:SetPoint("TOPLEFT", page.left.crafters.label, "BOTTOMLEFT", 0, -3)
-	Skin.Tooltip(page.left.crafters, L.CRAFTERS_TIP)
+	page.left.edit = Skin.SmallButton(body, L.EDIT_TEXTS, function() ns.OpenGameSaid() end, L.EDIT_TEXTS_TIP, 24)
+	-- (scrolled out of sight, its secure button would still be there)
+	ns.GameButton(page.left.edit, "WandererGuildsGameTexts", function()
+		local top, bottom, most, least = page.left.edit:GetTop(), page.left.edit:GetBottom(), page.body:GetTop(), page.body:GetBottom()
+		return not (top and bottom and most and least) or (top <= most + 1 and bottom >= least - 1)
+	end)
+	local right = Skin.Panel(body)
+	page.right = right
+	right.count = Skin.Text(right, "GameTooltipText", "text")
+	right.count:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -8)
+	right.titles, right.ranks = {}, {}
+	for index, words in ipairs({ L.SECTION_RANKS, L.SECTION_EVENTS, L.SECTION_HOURS }) do right.titles[index] = Skin.Caps(right, words, "kicker") end
+	right.events, right.hours = Skin.Text(right, "GameTooltipText", "text"), Skin.Text(right, "GameTooltipText", "text")
+	for _, text in ipairs({ right.count, right.events, right.hours }) do
+		text:SetJustifyH("LEFT")
+		text:SetJustifyV("TOP")
+	end
+	right.bars, right.hourLabels = {}, {}
+	for hour = 1, 24 do right.bars[hour] = right:CreateTexture(nil, "ARTWORK") end
+	for index, hour in ipairs({ 0, 6, 12, 18 }) do
+		local label = Skin.Text(right, "GameTooltipTextSmall", "muted")
+		label:SetText(L.HOUR_SHORT:format(hour))
+		right.hourLabels[index] = label
+	end
 	function page:Fit() DrawGuild() end
 end
 
@@ -373,8 +405,7 @@ end
 
 -- Those at the lowest rank who arrived at least that many days ago (an arrival Wanderer saw: the others are not known).
 function ns.ToPromote(days)
-	local lowest = -1
-	for at in pairs(ns.Guild().ranks) do lowest = math.max(lowest, at) end
+	local lowest = ns.LowestRank()
 	local out, known = {}, ns.GuildData().known
 	local limit = (time and time() or 0) - (days or PromoteDays()) * 86400
 	for _, member in ipairs(ns.Members()) do
@@ -398,9 +429,10 @@ local function Gather()
 end
 
 local function Count()
-	if mode == "promote" then return L.PROMOTE_COUNT:format(#officerEntries, PromoteDays()) end
-	if mode == "banned" then return U.Plural(#officerEntries, L.BANNED_COUNT_ONE, L.BANNED_COUNT) end
-	return L.IDLE_COUNT:format(#officerEntries, IdleDays())
+	local count = #officerEntries
+	if mode == "banned" then return U.Plural(count, L.BANNED_COUNT_ONE, L.BANNED_COUNT) end
+	if mode == "promote" then return (count == 1 and L.PROMOTE_COUNT_ONE or L.PROMOTE_COUNT):format(count, PromoteDays()) end
+	return (count == 1 and L.IDLE_COUNT_ONE or L.IDLE_COUNT):format(count, IdleDays())
 end
 
 local function DrawOfficers()
@@ -414,23 +446,25 @@ local function DrawOfficers()
 			local banned = item.banned
 			row:Fill({ name = banned.name, color = Skin.COLORS.bad, banned = banned, tip = { banned.name, { banned.reason ~= "" and banned.reason or L.NO_REASON, Skin.RGB("soft") },
 				{ L.BANNED_ROW_KEYS, Skin.RGB("muted") } } }, false,
-				{ seen = Skin.Colorize(U.AgoWords(math.max(60, now - (banned.t or now))), "muted"), rank = Skin.Colorize(banned.reason, "label") })
+				{ seen = Skin.Colorize(U.AgoWords(math.max(60, now - (banned.t or now))), "muted"), rank = "" })
 		elseif item then
 			local member = item.member
 			local chars = 1 + #(member.alts or {})
-			local r, g, b = U.ClassColor(member.class)
 			local when = item.hours and Skin.Colorize(U.AgoWords(item.hours * 3600), item.hours >= 24 * 60 and "bad" or "warn")
 				or Skin.Colorize(U.AgoWords(math.max(60, now - item.joined)), "soft")
-			row:Fill({ name = member.name, color = r and { r, g, b } or nil, member = member, tip = { member.name, { member.note, Skin.RGB("soft") } } }, false,
+			row:Fill({ name = member.name, color = { U.ClassRGB(member.class) }, member = member, tip = { member.name, { member.note, Skin.RGB("soft") } } }, false,
 				{ seen = when, rank = Skin.Colorize(member.rank, "label") }, chars > 1 and L.CHARS_COUNT:format(chars) or nil, "grey")
 		else
 			row:Fill(nil)
 		end
+		-- (your reason under the name, not in the rank's narrow column; whole in the row's tooltip)
+		ns.RowNote(row, item and item.banned and item.banned.reason or "")
 	end
-	local Caps = (Skin.GameWindows and Skin.GameWindows()) and tostring or U.Upper
+	local Caps = Skin.GameWindows() and tostring or U.Upper
 	idleList.titles[1]:SetText(Caps(mode == "promote" and L.COL_ARRIVED or mode == "banned" and L.COL_ADDED or L.COL_SEEN))
-	idleList.titles[2]:SetText(Caps(mode == "banned" and L.COL_REASON or L.COL_RANK))
-	idleList.empty:SetText(mode == "promote" and L.PROMOTE_NONE:format(PromoteDays()) or mode == "banned" and L.BANNED_NONE or L.IDLE_NONE:format(IdleDays()))
+	idleList.titles[2]:SetText(mode == "banned" and "" or Caps(L.COL_RANK))
+	idleList.empty:SetText(mode == "banned" and L.BANNED_NONE or not ns.Members()[1] and L.ROSTER_LATE
+		or mode == "promote" and L.PROMOTE_NONE:format(PromoteDays()) or L.IDLE_NONE:format(IdleDays()))
 	local waiting = officerEntries[1] == nil and mode ~= "banned" and ns.RosterWaiting()
 	idleList.empty:SetShown(officerEntries[1] == nil and not waiting)
 	if waiting then idleList.loading:Start(L.LOADING_ROSTER) else idleList.loading:Stop() end
@@ -438,13 +472,18 @@ local function DrawOfficers()
 	page.count:SetText(Count())
 	page.days:SetShown(mode ~= "banned")
 	-- (the menus' words as the list now is: a mode chosen elsewhere, the days of that mode)
-	if page.mode.Refresh then page.mode:Refresh() end
-	if page.days.Refresh then page.days:Refresh() end
+	page.mode:Refresh()
+	page.days:Refresh()
+	page.copy:SetShown(officerEntries[1] ~= nil)
 	local can = ns.Guild().can
 	page.inviteTitle:SetShown(can.invite)
 	page.inviteField:SetShown(can.invite)
 	page.invite:SetShown(can.invite)
-	page.hint:SetText(mode == "banned" and L.BANNED_HINT or L.OFFICERS_HINT)
+	-- (no right to invite: the blacklist's button at the top of the column)
+	page.ban:ClearAllPoints()
+	if can.invite then page.ban:SetPoint("TOPLEFT", page.invite, "BOTTOMLEFT", 0, -16)
+	else page.ban:SetPoint("TOPLEFT", page.inviteTitle, "TOPLEFT", 0, 0) end
+	page.hint:SetText(mode == "banned" and L.BANNED_HINT or mode == "promote" and L.PROMOTE_HINT or L.OFFICERS_HINT)
 end
 
 -- The list shown, as lines to paste.
@@ -467,7 +506,7 @@ function ns.AskBan(name)
 	local function Reason(who)
 		who = strtrim(who or "")
 		if who == "" then return end
-		Skin.AskText(L.BAN_REASON_ASK:format(ns.Short(who)), "", function(reason) ns.Ban(who, reason) end, 120, true)
+		Skin.AskText(L.BAN_REASON_ASK:format(U.ShortName(who)), "", function(reason) ns.Ban(who, reason) end, 120, true)
 	end
 	if name then return Reason(name) end
 	Skin.AskText(L.BAN_NAME_ASK, "", Reason, 48)
@@ -496,7 +535,7 @@ local function BuildOfficers(page)
 	page.count = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	page.count:SetPoint("TOPLEFT", page.mode, "BOTTOMLEFT", 2, -8)
 	idleList = Skin.Table(page, {
-		width = 480, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER,
+		width = 480, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER, rowHeight = BADGED,
 		columns = { { key = "seen", title = L.COL_SEEN, width = 120 }, { key = "rank", title = L.COL_RANK, width = 110, drop = 1 } },
 		onClick = function(entry)
 			if entry.banned then
@@ -506,17 +545,18 @@ local function BuildOfficers(page)
 		end,
 		onDraw = DrawOfficers,
 	})
+	idleList:EachRow(ns.DressRow)
 	idleList.loading = Skin.Loading(idleList)
 	idleList.loading:SetPoint("TOP", idleList, "TOP", 0, -50)
 	idleList:SetPoint("TOPLEFT", page.count, "BOTTOMLEFT", -2, -10)
 	page.copy = Skin.SmallButton(page, L.COPY_LIST, CopyOfficers, L.COPY_LIST_TIP, 20)
-	page.copy:SetPoint("TOPRIGHT", idleList, "BOTTOMRIGHT", 0, -2)
+	page.copy:SetPoint("BOTTOMRIGHT", idleList, "TOPRIGHT", 0, 4)
 	-- Inviting into the guild (the game's own command, on a secure button: Game.lua).
 	page.inviteTitle = Skin.Caps(page, L.SECTION_INVITE, "kicker")
 	page.inviteField = Skin.CreateInput(page, nil, 48, { hint = L.INVITE_HINT })
 	page.invite = Skin.Button(page, L.INVITE_GUILD, function() ns.InviteSaid(page.inviteField) end, "main")
 	Skin.Tooltip(page.invite, L.INVITE_GUILD_TIP)
-	if page.invite.Fit then page.invite:Fit() end
+	page.invite:Fit()
 	ns.InviteButton(page.invite, page.inviteField)
 	ns.InviteField = function() return page.inviteField end -- (tests, the layout scenes)
 	page.ban = Skin.SmallButton(page, L.BAN_ADD, function() ns.AskBan() end, L.BAN_ADD_TIP, 24)
@@ -525,7 +565,7 @@ local function BuildOfficers(page)
 	function page:Fit()
 		local width, height = self:GetWidth() or 600, self:GetHeight() or 400
 		local listWidth = math.floor(width * 0.6)
-		idleList:Resize(listWidth, height - 24 - 8 - 14 - 10 - 26)
+		idleList:Resize(listWidth, height - 24 - 8 - 14 - 10)
 		local x = listWidth + 20
 		local side = width - x
 		page.inviteTitle:ClearAllPoints()
@@ -535,8 +575,6 @@ local function BuildOfficers(page)
 		page.inviteField:SetWidth(side)
 		page.invite:ClearAllPoints()
 		page.invite:SetPoint("TOPLEFT", page.inviteField, "BOTTOMLEFT", 0, -8)
-		page.ban:ClearAllPoints()
-		page.ban:SetPoint("TOPLEFT", page.invite, "BOTTOMLEFT", 0, -16)
 		page.hint:ClearAllPoints()
 		page.hint:SetPoint("TOPLEFT", page.ban, "BOTTOMLEFT", 0, -14)
 		page.hint:SetWidth(side)

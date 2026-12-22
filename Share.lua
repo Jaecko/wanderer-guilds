@@ -129,7 +129,14 @@ local function Decode(text)
 		end
 	end
 	if card.k then out.keys = Numbers(card.k) end
-	if card.a then out.att = Split(card.a, ",") end
+	-- (only those known here: a newer Wanderer Guilds may send others)
+	if card.a then
+		local att = {}
+		for _, id in ipairs(Split(card.a, ",")) do
+			for _, item in ipairs(ns.ATTUNEMENTS) do if item.id == id then att[#att + 1] = id end end
+		end
+		out.att = att[1] and att or nil
+	end
 	if card.q then
 		out.quests = {}
 		for _, piece in ipairs(Split(card.q, ";")) do
@@ -156,11 +163,21 @@ ns.EncodeCard, ns.DecodeCard = Encode, Decode -- (tests)
 
 -- Your own card -----------------------------------------------------------------------------------------------------
 
+-- A character of the ledger as the roster has it, never another player's of the same name: by its realm (its name
+-- alone only on yours), and its class.
+local function InRoster(who, realm)
+	local member = ns.Member(who.name .. "-" .. (who.realm or realm or ""):gsub("[%s%-]", ""))
+		or ((who.me or not who.realm or who.realm == realm) and ns.Member(who.name)) or nil
+	if member and not who.me and who.class and member.class and who.class ~= member.class then return nil end
+	return member
+end
+
 -- Your characters in this guild (Wanderer's ledger, as the roster names them) and the main among them.
 local function MyCharacters()
 	local mine, main = {}, nil
-	for _, who in ipairs(W.Characters and W.Characters(false) or {}) do
-		local member = ns.Member(who.name)
+	local realm = Clean(Safe(GetRealmName))
+	for _, who in ipairs(W.Characters(false)) do
+		local member = InRoster(who, realm)
 		if member then
 			mine[#mine + 1] = member.full
 			if who.main or (not main and who.me) then main = member.full end
@@ -184,7 +201,7 @@ end
 
 -- Your talents: points in each branch, the most first ("Feral:31;Restoration:20"), from Wanderer's reading of the tree.
 local function Spec()
-	local tree = W.TalentTree and W.TalentTree()
+	local tree = W.TalentTree()
 	if type(tree) ~= "table" or type(tree.nodes) ~= "table" then return nil end
 	local points = {}
 	for _, node in ipairs(tree.nodes) do
@@ -266,7 +283,7 @@ end
 local function Keys()
 	local keys, att = {}, {}
 	for _, id in ipairs(ns.KEYS) do
-		if (tonumber(Clean(Safe(GetItemCount, id, true))) or 0) > 0 then keys[#keys + 1] = id end
+		if U.ItemCount(id, true) > 0 then keys[#keys + 1] = id end
 	end
 	local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
 	for _, item in ipairs(ns.ATTUNEMENTS) do
@@ -290,7 +307,7 @@ function ns.MyCard()
 		card.roles = type(settings.roles) == "string" and settings.roles or nil
 		card.spec = Spec()
 		card.raid = settings.raid and true or false
-		if card.raid and type(settings.grid) == "string" then card.grid = settings.grid end
+		if card.raid and type(settings.grid) == "string" and settings.grid:find("[^0]") then card.grid = settings.grid end
 	end
 	if Part("shareGear") then
 		card.gear, card.ilvl = Gear()
@@ -383,7 +400,7 @@ local function Answer(kind, to)
 	elseif kind == "B" then
 		local bank = ns.SharedBank()
 		if not (bank and bank.by == ns.MyFull() and Part("shareBank")) then return end
-				Send("B", bank.t .. "~" .. (bank.rank or 99) .. "~" .. BankTabs(bank.tabs), "WHISPER", to, "bank")
+		Send("B", bank.t .. "~" .. (bank.rank or 99) .. "~" .. BankTabs(bank.tabs), "WHISPER", to, "bank")
 	end
 end
 
@@ -403,12 +420,13 @@ end
 
 -- A whole message heard (sender: the game's own word for who sent it; chatType "GUILD" or "WHISPER").
 function ns.OnShare(sender, text, chatType)
-	if type(text) ~= "string" or type(sender) ~= "string" or not ns.Settings() or not ns.Settings().enabled then return end
+	if type(text) ~= "string" or type(sender) ~= "string" then return end
 	local member = ns.Member(sender)
 	-- (only members of the guild, never yourself)
 	if not member or member.full == ns.MyFull() then return end
 	local kind, whole = text:match("^(%u)|(.*)$")
-	if not kind then return end
+	-- (sharing off: nothing asked of anybody, nothing kept)
+	if not kind or not On() then return end
 	if kind == "H" and chatType == "GUILD" then
 		local stamp, bankStamp = whole:match("^(%d+):(%d+)$")
 		stamp, bankStamp = tonumber(stamp), tonumber(bankStamp)
@@ -422,7 +440,7 @@ function ns.OnShare(sender, text, chatType)
 		if stamp and stamp > 0 and (not known or (known.t or 0) < stamp) then Ask("C") end
 		local bank = ns.SharedBank()
 		if bankStamp and bankStamp > 0 and (not bank or (bank.t or 0) < bankStamp) then Ask("B") end
-	elseif kind == "Q" and chatType == "WHISPER" and On() then
+	elseif kind == "Q" and chatType == "WHISPER" then
 		if whole == "C" or whole == "B" then Answer(whole, member.full) end
 	elseif kind == "C" and chatType == "WHISPER" then
 		-- (the card of the one who sent it, never of another)
@@ -450,20 +468,21 @@ function ns.ReadBank()
 	if not Part("shareBank") then return end
 	local tabs = {}
 	local count = tonumber(Clean(Safe(rawget(_G, "GetNumGuildBankTabs")))) or 0
+	-- (the tab on screen is loaded: seen empty, it is empty; another with nothing may only not have arrived yet)
+	local open = tonumber(Clean(Safe(rawget(_G, "GetCurrentGuildBankTab"))))
 	for tab = 1, count do
 		local name, _, view = Safe(rawget(_G, "GetGuildBankTabInfo"), tab)
 		if Clean(view) then
-			local items, any = {}, false
+			local items = {}
 			for slot = 1, SLOTS_PER_TAB do
 				local link = Clean(Safe(rawget(_G, "GetGuildBankItemLink"), tab, slot))
-				local id = type(link) == "string" and link:match("item:(%d+)")
+				local id = U.ItemID(link)
 				if id then
 					local _, amount = Safe(rawget(_G, "GetGuildBankItemInfo"), tab, slot)
 					items[#items + 1] = id .. ":" .. (tonumber(Clean(amount)) or 1)
-					any = true
 				end
 			end
-			if any then tabs[tab] = { name = Clean(name) or "", items = Join(items) } end
+			if items[1] or tab == open then tabs[tab] = { name = Clean(name) or "", items = Join(items) } end
 		end
 	end
 	if not next(tabs) then return end
