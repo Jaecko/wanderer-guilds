@@ -137,7 +137,6 @@ ns.LOCALES.frFR = {
 	NO_EVENTS = "Aucun événement de guilde au calendrier.",
 	EVENT_DATE = "%d/%m %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "Joueurs absents",
 	IDLE_DAYS = "Depuis %d jours ou plus",
 	IDLE_COUNT = "%d joueurs absents depuis %d jours ou plus",
 	IDLE_NONE = "Aucun joueur absent depuis %d jours ou plus.",

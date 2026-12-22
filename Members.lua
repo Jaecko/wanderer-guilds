@@ -73,17 +73,20 @@ function ns.CardMember() return chosen and ns.Member(chosen) or nil end
 -- Your note on someone: kept by Wanderer Chat with its name card when it is there, else by Guild.
 local function MyNote(member)
 	local chat = rawget(_G, "WandererChat")
-	if type(chat) == "table" and type(chat.Note) == "function" then return chat.Note(member.full, member.guid) end
+	local kept = type(chat) == "table" and type(chat.Note) == "function" and chat.Note(member.full, member.guid)
+	if kept and kept ~= "" then return kept end
+	-- (written before Wanderer Chat came: still yours)
 	local notes = ns.OwnNotes()
 	return (member.guid and notes[member.guid]) or notes[member.full]
 end
 ns.MyNote = MyNote
 local function SetMyNote(member, text)
 	text = text and strtrim(text) or ""
-	local chat = rawget(_G, "WandererChat")
-	if type(chat) == "table" and type(chat.SetNote) == "function" then return chat.SetNote(member.full, member.guid, text) end
 	local notes = ns.OwnNotes()
 	notes[member.full] = nil
+	if member.guid then notes[member.guid] = nil end
+	local chat = rawget(_G, "WandererChat")
+	if type(chat) == "table" and type(chat.SetNote) == "function" then return chat.SetNote(member.full, member.guid, text) end
 	notes[member.guid or member.full] = text ~= "" and text or nil
 end
 

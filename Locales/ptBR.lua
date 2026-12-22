@@ -137,7 +137,6 @@ ns.LOCALES.ptBR = {
 	NO_EVENTS = "Nenhum evento de guilda no calendário.",
 	EVENT_DATE = "%d/%m %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "Jogadores ausentes",
 	IDLE_DAYS = "Há %d dias ou mais",
 	IDLE_COUNT = "%d jogadores ausentes há %d dias ou mais",
 	IDLE_NONE = "Nenhum jogador ausente há %d dias ou mais.",

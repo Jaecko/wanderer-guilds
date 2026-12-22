@@ -137,7 +137,6 @@ ns.LOCALES.koKR = {
 	NO_EVENTS = "달력에 길드 일정이 없습니다.",
 	EVENT_DATE = "%m.%d %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "자리를 비운 플레이어",
 	IDLE_DAYS = "%d일 이상",
 	IDLE_COUNT = "플레이어 %d명이 %d일 이상 자리를 비움",
 	IDLE_NONE = "%d일 이상 자리를 비운 플레이어가 없습니다.",

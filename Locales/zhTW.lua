@@ -137,7 +137,6 @@ ns.LOCALES.zhTW = {
 	NO_EVENTS = "行事曆中沒有公會活動。",
 	EVENT_DATE = "%m/%d %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "離開的玩家",
 	IDLE_DAYS = "%d 天或更久",
 	IDLE_COUNT = "%d 名玩家已離開 %d 天或更久",
 	IDLE_NONE = "沒有玩家離開 %d 天或更久。",

@@ -137,7 +137,6 @@ ns.LOCALES.itIT = {
 	NO_EVENTS = "Nessun evento di gilda nel calendario.",
 	EVENT_DATE = "%d/%m %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "Giocatori assenti",
 	IDLE_DAYS = "Da %d giorni o più",
 	IDLE_COUNT = "%d giocatori assenti da %d giorni o più",
 	IDLE_NONE = "Nessun giocatore assente da %d giorni o più.",

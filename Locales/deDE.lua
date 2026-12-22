@@ -137,7 +137,6 @@ ns.LOCALES.deDE = {
 	NO_EVENTS = "Kein Gildenereignis im Kalender.",
 	EVENT_DATE = "%d.%m. %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "Abwesende Spieler",
 	IDLE_DAYS = "Seit %d Tagen oder mehr",
 	IDLE_COUNT = "%d Spieler seit %d Tagen oder mehr abwesend",
 	IDLE_NONE = "Kein Spieler seit %d Tagen oder mehr abwesend.",

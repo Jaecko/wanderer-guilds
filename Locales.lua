@@ -141,7 +141,6 @@ local LOCALES = {
 		NO_EVENTS = "No guild event in the calendar.",
 		EVENT_DATE = "%m/%d %H:%M",
 		EVENT_LINE = "%s  %s",
-		SECTION_IDLE = "Players away",
 		IDLE_DAYS = "For %d days or more",
 		IDLE_COUNT = "%d players away for %d days or more",
 		IDLE_NONE = "No player away for %d days or more.",

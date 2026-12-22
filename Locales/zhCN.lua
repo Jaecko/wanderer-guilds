@@ -137,7 +137,6 @@ ns.LOCALES.zhCN = {
 	NO_EVENTS = "日历中没有公会活动。",
 	EVENT_DATE = "%m/%d %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "离开的玩家",
 	IDLE_DAYS = "%d 天或更久",
 	IDLE_COUNT = "%d 名玩家已离开 %d 天或更久",
 	IDLE_NONE = "没有玩家离开 %d 天或更久。",

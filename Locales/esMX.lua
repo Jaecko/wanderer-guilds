@@ -137,7 +137,6 @@ ns.LOCALES.esES = {
 	NO_EVENTS = "Ningún evento de hermandad en el calendario.",
 	EVENT_DATE = "%d/%m %H:%M",
 	EVENT_LINE = "%s  %s",
-	SECTION_IDLE = "Jugadores ausentes",
 	IDLE_DAYS = "Desde hace %d días o más",
 	IDLE_COUNT = "%d jugadores ausentes desde hace %d días o más",
 	IDLE_NONE = "Ningún jugador ausente desde hace %d días o más.",
