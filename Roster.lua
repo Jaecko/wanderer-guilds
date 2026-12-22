@@ -132,6 +132,46 @@ local function BreakRing(member, sure)
 	ring[1].main = nil
 end
 
+-- The mains the players declared themselves, with Wanderer Guilds's sharing (their characters of this guild): full name ->
+-- main, and the characters whose own card says whose they are. Nobody speaks for another player's character: one with a
+-- card of its own (or yours) must name the sender back; one without is taken at the only word there is, two players
+-- claiming it link nothing. The newest word of a same player counts.
+local function Declared()
+	local cards = ns.Cards and ns.Cards() or {}
+	local lists, claims, declared = {}, {}, {}
+	local function List(full, chars)
+		lists[full] = {}
+		for _, one in ipairs(chars) do lists[full][one] = true end
+	end
+	for full, card in pairs(cards) do if card.chars then List(full, card.chars) end end
+	local mine = ns.MyCharacters and ns.MyCharacters() or {}
+	for _, full in ipairs(mine) do List(full, mine) end
+	local me = ns.MyFull()
+	if me and not lists[me] then List(me, { me }) end
+	local function Confirms(other, from) return other == from or not lists[other] or lists[other][from] end
+	for from, card in pairs(cards) do
+		local own = card.chars and lists[from]
+		if own and own[from] and card.main and own[card.main] and Confirms(card.main, from) then
+			for full in pairs(own) do
+				if Confirms(full, from) then
+					local last = claims[full]
+					if not last then
+						claims[full] = { from = from, card = card }
+					elseif not (own[last.from] and lists[last.from][from]) then
+						last.doubt = true
+					elseif (card.t or 0) > (last.card.t or 0) or (card.t or 0) == (last.card.t or 0) and from < last.from then
+						last.from, last.card = from, card
+					end
+				end
+			end
+		end
+	end
+	for full, claim in pairs(claims) do
+		if not claim.doubt and claim.card.main ~= full then declared[full] = claim.card.main end
+	end
+	return declared, lists
+end
+
 local function Alts()
 	local folded = {}
 	for _, member in ipairs(members) do
@@ -139,19 +179,17 @@ local function Alts()
 		folded[U.Fold(member.name)] = folded[U.Fold(member.name)] or member
 	end
 	local links = Links()
-	-- (mains the players declared themselves, with Wanderer Guilds's sharing: their characters of this guild)
-	local declared = {}
-	for _, card in pairs(ns.Cards and ns.Cards() or {}) do
-		if card.main and card.chars then
-			for _, full in ipairs(card.chars) do if full ~= card.main then declared[full] = card.main end end
-		end
-	end
+	local declared, spoken = Declared()
 	local sure = {}
 	for _, member in ipairs(members) do
 		local chosen = links[member.full]
-		local main = chosen and byName[chosen] or (declared[member.full] and byName[declared[member.full]]) or nil
+		local noted = MainFromNote(member, folded)
+		local said = declared[member.full] and byName[declared[member.full]] or nil
+		-- (its note naming someone else outweighs what only another character says of it)
+		if said and noted and noted ~= said and not spoken[member.full] then said = nil end
+		local main = chosen and byName[chosen] or said
 		sure[member] = main ~= nil and main ~= member or nil
-		main = main or MainFromNote(member, folded)
+		main = main or noted
 		member.main = main ~= member and main or nil
 	end
 	for _, member in ipairs(members) do if member.main then BreakRing(member, sure) end end

@@ -186,6 +186,7 @@ local function MyCharacters()
 	table.sort(mine)
 	return mine, main
 end
+ns.MyCharacters = MyCharacters
 
 local function Gear()
 	local gear = {}
