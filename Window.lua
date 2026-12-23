@@ -271,7 +271,7 @@ end
 
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
-	if (W.API or 1) < 44 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
+	if (W.API or 1) < 45 then return W.Print(L.NEEDS_WANDERER) end -- (45: the windows' own settings from their cog)
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",

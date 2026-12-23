@@ -49,7 +49,7 @@ function ns.AttuneWord(key) return ATTUNE_WORDS[key] and L[ATTUNE_WORDS[key]] or
 
 -- The way to the switch of the sharing, where a page is empty without it.
 local function ShareButton(page)
-	return Skin.SmallButton(page, L.SECTION_SHARE .. "...", function() W.OpenOptions("ext:guild") end, L.SHARE_DESC)
+	return Skin.SmallButton(page, L.SECTION_SHARE .. "...", function() W.OpenOptions("ext:guild#GUILD_SHARE") end, L.SHARE_DESC)
 end
 
 -- Keys and attunements said: item names (as the game knows them), then attunements.
