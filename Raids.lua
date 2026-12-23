@@ -236,7 +236,7 @@ function ns.BuildRaids(page)
 	page.best:SetJustifyH("LEFT")
 	raidList = Skin.Table(page, {
 		width = 360, rows = 10, most = 40, icon = false, nameTitle = L.COL_PLAYER, nameLeast = 100, rowHeight = Skin.ROW.normal + 4,
-		columns = { { key = "roles", title = L.COL_ROLES, width = 120, justify = "LEFT", grow = 1, drop = 1 }, { key = "level", title = L.COL_ILVL, width = 50, drop = 2 } },
+		columns = { { key = "roles", title = L.COL_ROLES, width = 146, justify = "LEFT", grow = 1, drop = 1 }, { key = "level", title = L.COL_ILVL, width = 50, drop = 2 } },
 		-- (a click: the member's character sheet, their gear for the loot)
 		onClick = function(entry) if entry.member then ns.OpenSheet(entry.member.full) end end,
 		onDraw = DrawRaids,
