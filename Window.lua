@@ -226,7 +226,7 @@ local function Lay()
 end
 
 local function Create()
-	Skin.Window({ name = "WandererGuildsWindow", kicker = L.KICKER, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
+	Skin.Window({ name = "WandererGuildsWindow", kicker = L.GUILD, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
 		help = L.HELP_TIP, helpPad = L.HELP_TIP_PAD, point = { "TOPLEFT", UIParent, "TOPLEFT", 60, -110 }, save = "guildPos", key = "guild",
 		sounds = { "IG_CHARACTER_INFO_OPEN", "IG_CHARACTER_INFO_CLOSE" },
 		width = WIDTH, height = HEIGHT, minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
@@ -252,7 +252,7 @@ end
 -- Init -------------------------------------------------------------------------------------------------------------------
 
 BINDING_HEADER_WANDERERGUILDS = "Wanderer Guilds"
-BINDING_NAME_WANDERERGUILDS_TOGGLE = L.TITLE
+BINDING_NAME_WANDERERGUILDS_TOGGLE = L.GUILD
 -- (the key does nothing before Init has passed Wanderer's API check)
 function WandererGuilds_Toggle() if ns.ready then ns.Toggle() end end
 
@@ -271,7 +271,7 @@ end
 
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
-	if (W.API or 1) < 38 then return W.Print(L.NEEDS_WANDERER) end -- (38: the kit's scrolling area and its chips with a tip)
+	if (W.API or 1) < 43 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",
@@ -284,7 +284,7 @@ function ns.Init()
 			share = false, shareMain = true, shareGear = true, shareSheet = true, shareKeys = true, shareQuests = true, shareRecipes = true, shareBank = true,
 			raid = false, roles = "", grid = ("0"):rep(42) },
 		launcher = {
-			label = L.TITLE,
+			label = L.GUILD,
 			open = function() ns.Toggle() end,
 			count = function() local guild = ns.Guild() return guild.name and guild.online or nil end,
 		},
@@ -292,7 +292,7 @@ function ns.Init()
 		options = function(o)
 			local enabled = o.Checkbox("guild", "enabled", L.ENABLE, L.ENABLE_DESC, Refresh)
 			local on = o.IsOn("guild", "enabled")
-			o.Under(o.Button(L.TITLE, L.OPEN, L.OPEN_DESC, function()
+			o.Under(o.Button(L.GUILD, L.OPEN, L.OPEN_DESC, function()
 				o.CloseSettings()
 				ns.Open()
 			end), enabled, on)

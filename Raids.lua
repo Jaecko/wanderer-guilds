@@ -311,7 +311,7 @@ local function DrawBank()
 	else
 		bankPage.head:SetText(Skin.Colorize(sharing and L.BANK_NONE or L.BANK_OFF, "muted"))
 	end
-	bankList.empty:SetText(L.BANK_EMPTY_SEARCH)
+	bankList.empty:SetText(L.NOTHING_FOUND)
 	bankList.empty:SetShown(bankEntries[1] == nil and seen)
 end
 

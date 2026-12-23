@@ -29,7 +29,7 @@ local CARD_VERSION = 1
 
 local SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 -- Keys and attunements (items carried, quests done), as Forever's data names them.
-ns.KEYS = { 6893, 7146, 5396, 13704, 11140, 11000, 18249, 12382, 12344, 12324, 16309 }
+ns.KEYS = { 6893, 7146, 5396, 13704, 11140, 11000, 18249, 12382, 12344, 12324, 16309, 17191 }
 ns.ATTUNEMENTS = { { id = "mc", quest = 7848 }, { id = "bwl", quest = 7761 } }
 
 local function Now() return time and time() or 0 end
@@ -225,47 +225,20 @@ local function RaceSex()
 	return tonumber(Clean(race)), tonumber(Clean(Safe(UnitSex, "player")))
 end
 
--- Your reputations: "faction:standing" (standing 1 hated to 8 exalted), every faction you know, headers left out.
+-- Your reputations: "faction:standing" (standing 1 hated to 8 exalted), every faction you know.
 local function Reputations()
 	local out = {}
-	local reputation = rawget(_G, "C_Reputation")
-	if reputation and reputation.GetNumFactions and reputation.GetFactionDataByIndex then
-		for index = 1, tonumber(Clean(Safe(reputation.GetNumFactions))) or 0 do
-			local data = Safe(reputation.GetFactionDataByIndex, index)
-			if type(data) == "table" and not Clean(data.isHeader) then
-				local id, standing = tonumber(Clean(data.factionID)), tonumber(Clean(data.reaction))
-				if id and standing then out[#out + 1] = id .. ":" .. standing end
-			end
-		end
-	elseif rawget(_G, "GetNumFactions") then
-		for index = 1, tonumber(Clean(Safe(_G.GetNumFactions))) or 0 do
-			local _, _, standing, _, _, _, _, _, header, _, _, _, _, id = Safe(_G.GetFactionInfo, index)
-			id, standing = tonumber(Clean(id)), tonumber(Clean(standing))
-			if id and standing and not Clean(header) then out[#out + 1] = id .. ":" .. standing end
-		end
-	end
+	for id, standing in pairs(W.Reputations()) do out[#out + 1] = id .. ":" .. standing end
+	table.sort(out) -- (always in the same order: the card is said again only when something changed)
 	return out[1] and Join(out) or nil
 end
 
 -- Your skills: trades and weapons, "name:rank:most" (names in your language), headers left out.
 local function Skills()
 	local out = {}
-	local function Add(name, header, rank, most)
-		name, rank, most = Clean(name), tonumber(Clean(rank)), tonumber(Clean(most))
-		if type(name) == "string" and not Clean(header) and rank and most and most > 1 then
-			out[#out + 1] = name:gsub("[~^:;,|]", " ") .. ":" .. rank .. ":" .. most
-		end
-	end
-	local skills = rawget(_G, "C_SkillInfo")
-	if skills and skills.GetNumSkillLines and skills.GetSkillLineInfo then
-		for index = 1, tonumber(Clean(Safe(skills.GetNumSkillLines))) or 0 do
-			local info = Safe(skills.GetSkillLineInfo, index)
-			if type(info) == "table" then Add(info.name, info.isHeader, info.rank, info.maxRank) end
-		end
-	else
-		for index = 1, tonumber(Clean(Safe(rawget(_G, "GetNumSkillLines")))) or 0 do
-			local name, header, _, rank, _, _, most = Safe(_G.GetSkillLineInfo, index)
-			Add(name, header, rank, most)
+	for _, skill in ipairs(U.Skills()) do
+		if not skill.header and skill.rank and (skill.most or 0) > 1 then
+			out[#out + 1] = skill.name:gsub("[~^:;,|]", " ") .. ":" .. skill.rank .. ":" .. skill.most
 		end
 	end
 	return out[1] and Join(out, ";") or nil

@@ -174,7 +174,7 @@ end
 
 -- The members shown (search and filters as they are), as lines to paste: name, level, class, rank, where, note.
 function ns.CopyMembers()
-	local lines = { table.concat({ L.COL_NAME, L.COL_LEVEL, L.COPY_CLASS, L.COL_RANK, L.COL_WHERE, L.PUBLIC_NOTE }, "\t") }
+	local lines = { table.concat({ L.COL_NAME, L.COL_LEVEL, L.CLASS, L.COL_RANK, L.COL_WHERE, L.PUBLIC_NOTE }, "\t") }
 	for _, entry in ipairs(entries) do
 		local member = entry.member
 		if member then

@@ -34,9 +34,7 @@ end
 
 local function When(t)
 	local ago = math.max(0, (time and time() or 0) - (t or 0))
-	if ago < 3600 * 20 and date and date("%d", t) == date("%d") then return L.TODAY end
-	if ago < 86400 * 2 and date and date("%d", t) == date("%d", (time() or 0) - 86400) then return L.YESTERDAY end
-	return U.AgoWords(ago)
+	return ago < 86400 * 2 and U.DayWord(t or 0) or U.AgoWords(ago)
 end
 
 local logEntries = {}
