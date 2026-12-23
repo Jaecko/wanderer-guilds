@@ -18,7 +18,7 @@ ns.ASK_EVERY = 20 -- seconds: the roster asked again of the server while the win
 
 local members, byName = {}, {}
 local guild = { ranks = {}, can = {} }
-ns.Changed = U and U.Signal and U.Signal() or { On = function() end, Fire = function() end }
+ns.Changed = U.Signal()
 
 function ns.Members() return members end
 function ns.Guild() return guild end

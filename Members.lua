@@ -428,24 +428,21 @@ local function BuildCard(parent)
 	card.sharedNone = Skin.Text(body, "GameTooltipTextSmall", "muted")
 	card.sharedNone:SetJustifyH("LEFT")
 	local function Current() return ns.CardMember() end
-	card.whisper = Skin.SmallButton(card, L.WHISPER, function() ns.Whisper(Current()) end, nil, 24)
-	card.invite = Skin.SmallButton(card, L.INVITE, function() ns.InviteToGroup(Current()) end, nil, 24)
-	card.note = Skin.SmallButton(card, L.MY_NOTE_BUTTON, function() ns.AskMyNote(Current()) end, nil, 24)
-	card.mainLink = Skin.SmallButton(card, L.MAIN_BUTTON, function() ns.AskMain(Current()) end, L.MAIN_TIP, 24)
-	card.sheet = Skin.SmallButton(card, L.SHEET_BUTTON, function() local member = Current() if member then ns.OpenSheet(member.full) end end, L.SHEET_TIP, 24)
-	card.editPublic = Skin.SmallButton(card, L.EDIT_PUBLIC, function() ns.AskGuildNote(Current(), true) end, L.EDIT_NOTE_TIP, 24)
-	card.editOfficer = Skin.SmallButton(card, L.EDIT_OFFICER, function() ns.AskGuildNote(Current(), false) end, L.EDIT_NOTE_TIP, 24)
+	card.whisper = Skin.SmallButton(card, L.WHISPER, function() ns.Whisper(Current()) end, nil)
+	card.invite = Skin.SmallButton(card, L.INVITE, function() ns.InviteToGroup(Current()) end, nil)
+	card.note = Skin.SmallButton(card, L.MY_NOTE_BUTTON, function() ns.AskMyNote(Current()) end, nil)
+	card.mainLink = Skin.SmallButton(card, L.MAIN_BUTTON, function() ns.AskMain(Current()) end, L.MAIN_TIP)
+	card.sheet = Skin.SmallButton(card, L.SHEET_BUTTON, function() local member = Current() if member then ns.OpenSheet(member.full) end end, L.SHEET_TIP)
+	card.editPublic = Skin.SmallButton(card, L.EDIT_PUBLIC, function() ns.AskGuildNote(Current(), true) end, L.EDIT_NOTE_TIP)
+	card.editOfficer = Skin.SmallButton(card, L.EDIT_OFFICER, function() ns.AskGuildNote(Current(), false) end, L.EDIT_NOTE_TIP)
 	-- (by the game's own commands, on a secure button laid over ours: Game.lua)
-	card.up = Skin.SmallButton(card, L.RANK_UP, function() ns.SecureSaid() end, L.RANK_UP_TIP, 24)
-	card.down = Skin.SmallButton(card, L.RANK_DOWN, function() ns.SecureSaid() end, L.RANK_DOWN_TIP, 24)
+	card.up = Skin.SmallButton(card, L.RANK_UP, function() ns.SecureSaid() end, L.RANK_UP_TIP)
+	card.down = Skin.SmallButton(card, L.RANK_DOWN, function() ns.SecureSaid() end, L.RANK_DOWN_TIP)
 	ns.RankButton(card.up, true)
 	ns.RankButton(card.down, false)
-	card.game = Skin.SmallButton(card, L.EDIT_IN_GAME, function() ns.OpenGameSaid() end, L.EDIT_IN_GAME_TIP, 24)
+	card.game = Skin.SmallButton(card, L.EDIT_IN_GAME, function() ns.OpenGameSaid() end, L.EDIT_IN_GAME_TIP)
 	ns.GameButton(card.game, "WandererGuildsGameCard")
-	card.empty = Skin.Text(card, "GameTooltipText", "muted")
-	card.empty:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -4)
-	card.empty:SetJustifyH("LEFT")
-	card.empty:SetText(L.CARD_EMPTY)
+	card.empty = Skin.Empty(card, L.CARD_EMPTY)
 end
 
 -- The member's shared card under the rest: each line only when they share it; their gear in squares. The height reached.
@@ -468,7 +465,7 @@ local function DrawShared(member, y, width, keyWidth)
 	end
 	local quests = {}
 	for area, found in pairs(shared.quests or {}) do
-		if found[1] then quests[#quests + 1] = (U.AreaName(area) or "?") .. (#found > 1 and (" (" .. #found .. ")") or "") end
+		if found[1] then quests[#quests + 1] = (U.AreaName(area) or "?") .. (#found > 1 and (" · " .. #found) or "") end
 	end
 	table.sort(quests)
 	local values = {
@@ -531,7 +528,6 @@ local function DrawCard()
 	local width = card:GetWidth() or 300
 	local shown = member ~= nil
 	card.empty:SetShown(not shown)
-	card.empty:SetWidth(width)
 	for _, piece in ipairs({ card.name, card.sub, card.notesTitle, card.guildTitle, card.sheet, card.whisper, card.invite, card.note, card.mainLink }) do piece:SetShown(shown) end
 	for _, box in pairs(card.boxes) do box:SetShown(shown) end
 	for _, line in pairs(card.lines) do line:SetShown(shown) end
@@ -780,7 +776,7 @@ function ns.BuildMembers(frame)
 	page.hidden = Skin.Text(page, "GameTooltipTextSmall", "muted")
 	page.hidden:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 2, -5)
 	-- The members shown, as text to paste elsewhere (a spreadsheet, a forum).
-	page.copy = Skin.SmallButton(page, L.COPY_LIST, function() ns.CopyMembers() end, L.COPY_LIST_TIP, 20)
+	page.copy = Skin.SmallButton(page, L.COPY_LIST, function() ns.CopyMembers() end, L.COPY_LIST_TIP)
 	page.copy:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -2)
 	BuildCard(page)
 	function page:Fit()

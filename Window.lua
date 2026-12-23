@@ -152,17 +152,18 @@ local function Build(self)
 	motd:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -top)
 	motd:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
 	motd:SetHeight(22)
-	motd.bar = motd:CreateTexture(nil, "ARTWORK")
+	-- (the kit's card under the words, which are its own: they stand over its ground)
+	local band = Skin.Panel(motd)
+	band:SetAllPoints()
+	motd.ground = band.ground
+	motd.bar = band:CreateTexture(nil, "ARTWORK")
 	motd.bar:SetPoint("TOPLEFT")
 	motd.bar:SetPoint("BOTTOMLEFT")
 	motd.bar:SetWidth(2)
 	motd.bar:SetColorTexture(Skin.RGB("gold", 0.8))
-	motd.ground = motd:CreateTexture(nil, "BACKGROUND")
-	motd.ground:SetAllPoints()
-	motd.ground:SetColorTexture(1, 1, 1, 0.03)
-	motd.label = Skin.Caps(motd, L.MOTD, "kicker")
+	motd.label = Skin.Caps(band, L.MOTD, "kicker")
 	motd.label:SetPoint("LEFT", motd, "LEFT", 10, 0)
-	motd.text = Skin.Text(motd, "GameTooltipText", "text")
+	motd.text = Skin.Text(band, "GameTooltipText", "text")
 	motd.text:SetJustifyH("LEFT")
 	motd.text:SetWordWrap(false)
 	motd.text:SetPoint("LEFT", motd.label, "RIGHT", 10, 0)
@@ -197,14 +198,13 @@ local function Build(self)
 	ns.BuildRaids(pages.raids)
 	ns.BuildBank(pages.bank)
 	-- Not in a guild.
-	self.none = Skin.Text(self, "GameTooltipText", "soft")
-	self.none:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -((self.bodyTop or margin + 44) + 10))
-	self.none:SetPoint("RIGHT", self, "RIGHT", -margin, 0)
-	self.none:SetJustifyH("LEFT")
-	self.none:SetText(L.NO_GUILD)
+	self.none = Skin.Empty(self, L.NO_GUILD)
+	self.none:ClearAllPoints()
+	self.none:SetPoint("TOPLEFT", self, "TOPLEFT", margin, -((self.bodyTop or margin + 44) + Skin.EMPTY_TOP))
+	self.none:SetPoint("TOPRIGHT", self, "TOPRIGHT", -margin, -((self.bodyTop or margin + 44) + Skin.EMPTY_TOP))
 	self.find = Skin.Button(self, L.FIND_GUILD, function() ns.OpenGameSaid() end, "main")
 	self.find:Fit()
-	self.find:SetPoint("TOPLEFT", self.none, "BOTTOMLEFT", 0, -14)
+	self.find:SetPoint("TOP", self.none, "BOTTOM", 0, -14)
 	ns.GameButton(self.find, "WandererGuildsGameFind")
 	self:HookScript("OnShow", function()
 		ns.Ask()
@@ -226,7 +226,7 @@ local function Lay()
 end
 
 local function Create()
-	Skin.Window({ name = "WandererGuildsWindow", kicker = L.GUILD, title = "", titleFont = "GameFontNormalLarge", margin = 10, settings = "ext:guild",
+	Skin.Window({ name = "WandererGuildsWindow", kicker = L.GUILD, title = "", titleFont = "GameFontNormalLarge", settings = "ext:guild",
 		help = L.HELP_TIP, helpPad = L.HELP_TIP_PAD, point = { "TOPLEFT", UIParent, "TOPLEFT", 60, -110 }, save = "guildPos", key = "guild",
 		sounds = { "IG_CHARACTER_INFO_OPEN", "IG_CHARACTER_INFO_CLOSE" },
 		width = WIDTH, height = HEIGHT, minWidth = MIN_WIDTH, minHeight = MIN_HEIGHT, maxWidth = MAX_WIDTH, maxHeight = MAX_HEIGHT,
@@ -271,7 +271,7 @@ end
 
 function ns.Init()
 	if not (W and W.RegisterExtension) then return end
-	if (W.API or 1) < 43 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
+	if (W.API or 1) < 44 then return W.Print(L.NEEDS_WANDERER) end -- (43: the shared words, durations, letters)
 	drawSoon = U.Debounce(0.1, Draw)
 	W.RegisterExtension({
 		key = "guild",
