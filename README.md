@@ -1,7 +1,7 @@
 # Wanderer Guilds
 
 Your guild at a glance. Made for World of Warcraft Forever.
-An extension of [Wanderer](https://github.com/Jaecko/wanderer): it needs Wanderer 1.4.253 or later.
+A module of [Wanderer](https://github.com/Jaecko/wanderer): it comes with it, in the same download and with the same version.
 
 - Its own window (/wguild, Wanderer's menu, your guild key): members online first with where they are, those away by how long ago they were seen, notes whole, a search by name, note, zone, class or levels.
 - A list that never jumps while you aim at it. The member's card: notes (your own too), rank, arrival, other characters; whisper, invite, a rank up or down when yours allows it.
